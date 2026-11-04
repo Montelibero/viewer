@@ -109,8 +109,17 @@ export async function initI18n({
   let currentDict = await loadAndMerge(names, currentLang, fallback);
   setStoredLang(currentLang);
 
-  function t(key) {
-    return currentDict[key] || key;
+  function t(key, params) {
+    // Строковый params — fallback-перевод для ключей без локали
+    // (например, t('effect-counterparty', 'Counterparty') в operation-view):
+    // словарь побеждает, строка — запасной вариант, ключ — последний.
+    let str = String(currentDict[key] || (typeof params === 'string' ? params : key));
+    if (params && typeof params === 'object') {
+      for (const [k, v] of Object.entries(params)) {
+        str = str.replaceAll(`{${k}}`, () => String(v ?? ''));
+      }
+    }
+    return str;
   }
 
   function apply() {

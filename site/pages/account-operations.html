@@ -15,7 +15,7 @@
           </div>
         </div>
         <div class="level-right">
-          <span class="tag is-info is-light" id="status-label" data-i18n="status-loading">Loading…</span>
+          <span class="tag is-info is-light" id="status-label">Loading…</span>
         </div>
       </div>
     </div>
@@ -48,6 +48,12 @@
                  data-i18n-placeholder="filter-type-placeholder"
                  placeholder="+payment -data">
         </div>
+      </div>
+      <div class="field mt-2">
+        <label class="checkbox is-size-7">
+          <input type="checkbox" id="filter-source">
+          <span data-i18n="filter-source-label">Только исходящие (source операции/транзакции — этот аккаунт)</span>
+        </label>
       </div>
       <p class="help is-danger is-hidden" id="filter-error"></p>
       <div class="buttons mt-2">

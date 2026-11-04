@@ -66,11 +66,16 @@ function matchesType(op, typeTokens) {
     return true;
 }
 
+function isOutgoing(op, accountId) {
+    return op.source_account === accountId || op.from === accountId;
+}
+
 function applyFilters(list, filters) {
     return list.filter(op =>
         matchesAmount(op, filters.amount) &&
         matchesAsset(op, filters.asset) &&
-        matchesType(op, filters.types)
+        matchesType(op, filters.types) &&
+        (!filters.sourceOnly || isOutgoing(op, filters.accountId))
     );
 }
 
@@ -128,9 +133,17 @@ function exportToCsv(list, accountId) {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    // Освобождаю blob-URL: браузер уже начал скачивание, ссылка больше не нужна.
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+let currentSessionId = 0;
+// AbortController текущей сессии — на модульном уровне, cleanup() должен
+// прерывать сетевые запросы после ухода со страницы.
+let sessionAbort = null;
+
 export async function init(params, i18n) {
+    const sessionId = ++currentSessionId;
     const { t } = i18n;
     const [accountId] = params;
 
@@ -153,21 +166,30 @@ export async function init(params, i18n) {
 
     let operations = [];
     let nextCursor = null;
+    let isLoading = false;
+    // Фильтры, зафиксированные на момент последней успешной загрузки operations.
+    // loadMore/CSV рендерят и выгружают по ним, а не по «сырому» DOM-вводу.
+    let activeFilters = null;
+    // Сбой первого запроса фильтрации: на экране прежние безфильтровые операции,
+    // «Загрузить ещё» блокируется до повторного «Фильтр» или «Сбросить».
+    let filterLoadFailed = false;
+    const MAX_FILTER_PAGES = 10;
+    const btnApply = document.getElementById('btn-apply-filter');
 
-    function setStatus(state) {
+
+    function setStatus(state, { page, shown, total } = {}) {
         if (!statusLabel) return;
         statusLabel.classList.remove('is-danger', 'is-success', 'is-info');
-        let key = 'status-loading';
-        if (state === 'ok') {
-            statusLabel.classList.add('is-success');
-            key = 'status-ok';
-        } else if (state === 'error') {
-            statusLabel.classList.add('is-danger');
-            key = 'status-error';
-        } else {
-            statusLabel.classList.add('is-info');
-        }
-        statusLabel.textContent = t(key);
+        const map = {
+            ok: ['is-success', 'status-ok', {}],
+            error: ['is-danger', 'status-error', {}],
+            'deep-loading': ['is-info', 'status-deep-loading', { page }],
+            filtered: ['is-info', 'status-filtered', { shown, total }],
+            loading: ['is-info', 'status-loading', {}]
+        };
+        const [cls, key, params] = map[state] || ['is-info', 'status-loading', {}];
+        statusLabel.classList.add(cls);
+        statusLabel.textContent = t(key, params);
     }
 
     function showLoading(on) {
@@ -190,7 +212,7 @@ export async function init(params, i18n) {
         if (errorBox) errorBox.classList.add('is-hidden');
     }
 
-    async function fetchOperations(accId, { cursor = null, limit = 50 } = {}) {
+    async function fetchOperations(accId, { cursor = null, limit = 50, signal = null } = {}) {
         const url = new URL(`${horizonBase}/accounts/${accId}/operations`);
         url.searchParams.set('order', 'desc');
         url.searchParams.set('limit', limit);
@@ -198,7 +220,7 @@ export async function init(params, i18n) {
         url.searchParams.set('join', 'transactions');
         if (cursor) url.searchParams.set('cursor', cursor);
 
-        const res = await fetch(url.toString());
+        const res = await fetch(url.toString(), signal ? { signal } : undefined);
         if (!res.ok) {
             throw new Error(`Horizon error ${res.status}`);
         }
@@ -225,117 +247,237 @@ export async function init(params, i18n) {
         });
     }
 
-    const applyAndRender = (opts = {}) => {
-        const amountVal = document.getElementById('filter-amount').value;
-        const amountFilter = parseAmountFilter(amountVal, t);
-        
-        if (amountFilter?.error) {
-            if (filterErrorEl) {
-                filterErrorEl.textContent = amountFilter.error;
-                filterErrorEl.classList.remove('is-hidden');
-            }
-            return;
-        }
-        if (filterErrorEl) filterErrorEl.classList.add('is-hidden');
-
-        const filters = {
-            amount: amountFilter,
-            asset: document.getElementById('filter-asset').value.trim().toUpperCase() || null,
-            types: parseTypeTokens(document.getElementById('filter-type').value)
+    const getFilters = () => {
+        const amountFilter = parseAmountFilter(document.getElementById('filter-amount')?.value ?? '', t);
+        return {
+            amount: amountFilter?.error ? null : amountFilter,
+            amountError: amountFilter?.error || null,
+            asset: (document.getElementById('filter-asset')?.value ?? '').trim().toUpperCase() || null,
+            types: parseTypeTokens(document.getElementById('filter-type')?.value ?? ''),
+            sourceOnly: document.getElementById('filter-source')?.checked || false,
+            accountId
         };
-        const list = applyFilters(operations, filters);
-        renderOperations(list);
-        if (opts.resetCursor !== undefined && loadMoreBtn) {
-            loadMoreBtn.disabled = !nextCursor;
+    };
+
+    // Фильтры по умолчанию: пока пользователь не нажал «Фильтр», loadMore и CSV
+    // работают без фильтрации, а не по «сырому» DOM-вводу (который может быть
+    // с опечаткой).
+    const EMPTY_FILTERS = () => ({ amount: null, amountError: null, asset: null, types: [], sourceOnly: false, accountId });
+
+    const hasActiveFilters = (filters) => !!(filters.amount || filters.asset ||
+        filters.types.length || filters.sourceOnly);
+
+    const showFilterError = (filters) => {
+        if (filterErrorEl) {
+            filterErrorEl.textContent = filters.amountError;
+            filterErrorEl.classList.remove('is-hidden');
         }
     };
 
+    const hideFilterError = () => {
+        if (filterErrorEl) filterErrorEl.classList.add('is-hidden');
+    };
+
+    const applyAndRender = () => {
+        // Рендер идёт по зафиксированным activeFilters (состояние последней
+        // загрузки), не по текущему вводу в DOM — иначе «Загрузить ещё» при
+        // опечатке в полях молча не отрисует новые операции.
+        // amountError сюда попасть не может: activeFilters валидирован,
+        // EMPTY_FILTERS() всегда amountError: null.
+        const filters = activeFilters || EMPTY_FILTERS();
+        hideFilterError();
+
+        const list = applyFilters(operations, filters);
+        renderOperations(list);
+        if (hasActiveFilters(filters)) {
+            setStatus('filtered', { shown: list.length, total: operations.length });
+        } else {
+            setStatus('ok');
+        }
+        if (loadMoreBtn) loadMoreBtn.disabled = !nextCursor;
+    };
+
     const applyFilterAndReload = async () => {
-        const amountVal = document.getElementById('filter-amount').value;
-        const amountFilter = parseAmountFilter(amountVal, t);
-        
-        if (amountFilter?.error) {
-            if (filterErrorEl) {
-                filterErrorEl.textContent = amountFilter.error;
-                filterErrorEl.classList.remove('is-hidden');
-            }
+        const filters = getFilters();
+        if (filters.amountError) {
+            showFilterError(filters);
             return;
         }
-        if (filterErrorEl) filterErrorEl.classList.add('is-hidden');
+        hideFilterError();
 
+        if (isLoading) return;
+        isLoading = true;
+        filterLoadFailed = false;
+        setBusy(true);
+        clearError();
+        sessionAbort = new AbortController();
+        const { signal } = sessionAbort;
+
+        const hasActiveFilter = hasActiveFilters(filters);
+
+        setStatus('loading');
         showLoading(true);
+        // Аккумуляторы вне try: catch фиксирует частично загруженное.
+        let loadedOps = [];
+        let currentCursor = null;
         try {
-            const batch = await fetchOperations(accountId, { limit: 200 });
-            operations = batch;
-            nextCursor = batch.length ? batch[batch.length - 1].paging_token : null;
+            const batch = await fetchOperations(accountId, { limit: 200, signal });
+            loadedOps = batch;
+            currentCursor = batch.length < 200 ? null : batch[batch.length - 1].paging_token;
+
+            let list = applyFilters(loadedOps, filters);
+            // Автодогрузка: если фильтр активен и ничего не нашлось — идём вглубь
+            // до MAX_FILTER_PAGES страниц (по 200 операций) или конца ленты.
+            if (hasActiveFilter && !list.length) {
+                for (let page = 2; page <= MAX_FILTER_PAGES && currentCursor; page++) {
+                    if (sessionId !== currentSessionId) break;
+                    setStatus('deep-loading', { page });
+                    const more = await fetchOperations(accountId, { cursor: currentCursor, limit: 200, signal });
+                    loadedOps = loadedOps.concat(more);
+                    currentCursor = more.length < 200 ? null : more[more.length - 1].paging_token;
+                    list = applyFilters(more, filters);
+                    if (list.length || !currentCursor) break;
+                }
+            }
+
+            // Фиксируем состояние только после успешного завершения всей загрузки.
+            if (sessionId !== currentSessionId) return;
+            operations = loadedOps;
+            nextCursor = currentCursor;
+            activeFilters = filters;
+            filterLoadFailed = false;
             applyAndRender();
-            if (loadMoreBtn) loadMoreBtn.disabled = !nextCursor;
         } catch (e) {
+            if (sessionId !== currentSessionId) return;
             console.error(e);
+            // Частично загруженное не теряем: фиксируем то, что успели, курсор —
+            // на хвост последней удавшейся пачки, чтобы «Загрузить ещё» продолжало ленту.
+            // При сбое ПЕРВОГО запроса (ничего не успело загрузиться) сохраняю прежний
+            // экран — иначе ошибка сети стёрла бы всю видимую историю.
+            if (loadedOps.length > 0) {
+                operations = loadedOps;
+                nextCursor = currentCursor;
+                activeFilters = hasActiveFilter ? filters : null;
+                // Сначала рендер, потом ошибка: applyAndRender перезаписал бы статус.
+                applyAndRender();
+            } else {
+                // Сбой первого запроса: на экране прежние (безфильтровые) операции,
+                // курсор прежний, но фильтр так и не применён — блокирую «Загрузить
+                // ещё», чтобы не подмешивать новые операции к неприменённому фильтру.
+                filterLoadFailed = true;
+            }
             showError('error-apply-filter', { detail: e.message || t('error-unknown') });
         } finally {
-            showLoading(false);
+            if (sessionId === currentSessionId) {
+                isLoading = false;
+                setBusy(false);
+                showLoading(false);
+            }
         }
     };
 
     const loadInitial = async () => {
+        if (isLoading) return;
+        isLoading = true;
+        setBusy(true);
         clearError();
+        setStatus('loading');
         showLoading(true);
         try {
-            const batch = await fetchOperations(accountId, { limit: 50 });
+            sessionAbort = new AbortController();
+            const batch = await fetchOperations(accountId, { limit: 50, signal: sessionAbort.signal });
+            if (sessionId !== currentSessionId) return;
             operations = batch;
-            nextCursor = batch.length ? batch[batch.length - 1].paging_token : null;
+            nextCursor = batch.length < 50 ? null : batch[batch.length - 1].paging_token;
+            activeFilters = null;
             setStatus('ok');
             renderOperations(operations);
-            if (loadMoreBtn) loadMoreBtn.disabled = !nextCursor;
         } catch (e) {
+            if (sessionId !== currentSessionId) return;
             console.error(e);
             showError('error-load-ops', { detail: e.message || t('error-unknown') });
         } finally {
-            showLoading(false);
+            if (sessionId === currentSessionId) {
+                isLoading = false;
+                setBusy(false);
+                showLoading(false);
+            }
         }
     };
 
     if (loadMoreBtn) {
         loadMoreBtn.addEventListener('click', async () => {
+            if (isLoading) return;
             if (!nextCursor) {
                 loadMoreBtn.disabled = true;
                 return;
             }
+            // Фильтрация упала на первом запросе: курсор ведёт безфильтровую
+            // ленту, подмешивать её к неприменённому фильтру нельзя.
+            if (filterLoadFailed) return;
+            isLoading = true;
+            setBusy(true);
+            clearError();
+            sessionAbort = new AbortController();
+            const { signal } = sessionAbort;
             showLoading(true);
             try {
-                const batch = await fetchOperations(accountId, { cursor: nextCursor, limit: 50 });
-                if (!batch.length) {
+                // При активном фильтре пачка 200: шаг 50 при разреженном фильтре
+                // почти всегда пуст и заставляет кликать многократно.
+                const limit = hasActiveFilters(activeFilters || EMPTY_FILTERS()) ? 200 : 50;
+                const batch = await fetchOperations(accountId, { cursor: nextCursor, limit, signal });
+                if (sessionId !== currentSessionId) return;
+                if (!batch.length || batch.length < limit) {
                     nextCursor = null;
-                    loadMoreBtn.disabled = true;
                 } else {
-                    operations = operations.concat(batch);
                     nextCursor = batch[batch.length - 1].paging_token;
-                    applyAndRender();
                 }
+                operations = operations.concat(batch);
+                applyAndRender();
             } catch (e) {
+                if (sessionId !== currentSessionId) return;
                 console.error(e);
                 showError('error-load-more', { detail: e.message || t('error-unknown') });
             } finally {
-                showLoading(false);
+                if (sessionId === currentSessionId) {
+                    isLoading = false;
+                    setBusy(false);
+                    showLoading(false);
+                }
             }
         });
     }
 
-    const btnApply = document.getElementById('btn-apply-filter');
     if (btnApply) btnApply.addEventListener('click', applyFilterAndReload);
 
     const btnClear = document.getElementById('btn-clear-filter');
+    const btnExport = document.getElementById('btn-export-csv');
+    // Визуальная блокировка вспомогательных кнопок на время загрузки: клики всё
+    // равно игнорируются isLoading, но активный вид выглядит как зависание.
+    const setBusy = (busy) => {
+        if (btnApply) btnApply.disabled = busy;
+        if (loadMoreBtn) loadMoreBtn.disabled = busy || !nextCursor || filterLoadFailed;
+        if (btnClear) btnClear.disabled = busy;
+        if (btnExport) btnExport.disabled = busy;
+    };
     if (btnClear) {
         btnClear.addEventListener('click', () => {
-            document.getElementById('filter-amount').value = '';
-            document.getElementById('filter-asset').value = '';
-            document.getElementById('filter-type').value = '';
+            if (isLoading) return;
+            clearError();
+            ['filter-amount', 'filter-asset', 'filter-type', 'filter-source'].forEach(id => {
+                const input = document.getElementById(id);
+                if (input) {
+                    if (input.type === 'checkbox') input.checked = false;
+                    else input.value = '';
+                }
+            });
+            activeFilters = null;
+            filterLoadFailed = false;
             applyAndRender();
         });
     }
 
-    ['filter-amount', 'filter-asset', 'filter-type'].forEach(id => {
+    ['filter-amount', 'filter-asset', 'filter-type', 'filter-source'].forEach(id => {
         const el = document.getElementById(id);
         if (el) {
             el.addEventListener('keydown', (e) => {
@@ -347,16 +489,12 @@ export async function init(params, i18n) {
         }
     });
 
-    const btnExport = document.getElementById('btn-export-csv');
     if (btnExport) {
         btnExport.addEventListener('click', () => {
-            const amountVal = document.getElementById('filter-amount').value;
-            const amountFilter = parseAmountFilter(amountVal, t);
-            const filters = {
-                amount: amountFilter?.error ? null : amountFilter,
-                asset: document.getElementById('filter-asset').value.trim().toUpperCase() || null,
-                types: parseTypeTokens(document.getElementById('filter-type').value)
-            };
+            if (isLoading) return;
+            // Экспорт отражает то, что на экране: по зафиксированным activeFilters,
+            // а не по сырым значениям полей, которые пользователь мог поменять.
+            const filters = activeFilters || EMPTY_FILTERS();
             const list = applyFilters(operations, filters);
             exportToCsv(list, accountId);
         });
@@ -367,4 +505,10 @@ export async function init(params, i18n) {
     } else {
         await loadInitial();
     }
+}
+
+export function cleanup() {
+    currentSessionId++;
+    if (sessionAbort) sessionAbort.abort();
+    sessionAbort = null;
 }

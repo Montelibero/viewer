@@ -210,3 +210,6 @@ __marimo__/
 
 # Node
 node_modules/
+
+# Claude Code local state
+.claude/

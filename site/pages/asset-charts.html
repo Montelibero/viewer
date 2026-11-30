@@ -30,14 +30,19 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- Shown for pairs that also have an extended history archive -->
+                <div class="notification is-info is-light is-hidden mt-4 mb-0" id="archive-banner">
+                    <span id="archive-banner-text"></span>
+                </div>
             </div>
         </div>
 
         <div id="charts-container" class="is-hidden">
             <div class="tabs is-toggle is-small mb-4">
               <ul>
-                <li class="is-active" data-res="900000"><a>15m</a></li>
-                <li data-res="3600000"><a>1h</a></li>
+                <li data-res="900000"><a>15m</a></li>
+                <li class="is-active" data-res="3600000"><a>1h</a></li>
                 <li data-res="86400000"><a>1d</a></li>
               </ul>
             </div>
@@ -73,8 +78,24 @@
                 </div>
             </div>
 
-            <div class="has-text-centered mt-4">
+            <!-- Pairs without an archive: page back through Horizon -->
+            <div class="has-text-centered mt-4" id="load-more-wrapper">
                  <button class="button is-link is-light" id="btn-load-more" data-i18n="load-more">Load more data</button>
+            </div>
+
+            <!-- Pairs with an archive: extend the time range -->
+            <div class="is-hidden mt-4" id="archive-controls">
+                <div class="buttons is-centered" id="archive-buttons">
+                    <button class="button is-link is-light" id="btn-load-month" data-i18n="load-month">+1 month</button>
+                    <button class="button is-link is-light" id="btn-load-year" data-i18n="load-year">+1 year</button>
+                    <button class="button is-link is-light" id="btn-load-all" data-i18n="load-all">All history</button>
+                </div>
+                <p class="is-size-7 has-text-grey has-text-centered mt-2" id="archive-status"></p>
+            </div>
+
+            <!-- Shown once archive data is on the chart -->
+            <div class="notification is-light is-hidden mt-4" id="archive-note">
+                <span id="archive-note-text"></span>
             </div>
         </div>
 

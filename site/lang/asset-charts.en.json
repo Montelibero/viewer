@@ -2,8 +2,8 @@
   "back-to-asset": "Back to Asset",
   "charts-title": "Charts",
   "select-counter": "Select Pair",
-  "loading-pools": "Loading pools...",
-  "error-loading-pools": "Error loading pools",
+  "loading-pools": "Loading pairs...",
+  "error-loading-pools": "Error loading pairs",
   "manual-input": "Or enter manually (CODE-ISSUER)",
   "btn-show": "Show",
   "price": "Price",
@@ -22,5 +22,8 @@
   "load-all": "All history",
   "archive-progress": "Loading archive: {done} of {total} months",
   "archive-failed": "Failed to load {count} archive month(s)",
-  "archive-complete": "Full history loaded (since {since})"
+  "archive-complete": "Full history loaded (since {since})",
+  "swap-pair": "Swap pair",
+  "tab-orderbook": "Orderbook",
+  "tab-charts": "Charts"
 }

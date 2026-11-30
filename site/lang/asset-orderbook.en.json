@@ -25,5 +25,14 @@
   "swap-send": "Send",
   "swap-receive": "Receive",
   "swap-price": "Price",
-  "swap-no-path": "No swap path found."
+  "swap-no-path": "No swap path found.",
+  "loading-pools": "Loading pairs...",
+  "error-loading-pools": "Error loading pairs",
+  "invalid-format": "Invalid format. Use CODE-ISSUER",
+  "tab-orderbook": "Orderbook",
+  "tab-charts": "Charts",
+  "data-as-of": "Data as of {time}",
+  "refresh": "Refresh",
+  "stale-data": "Could not refresh, showing data as of {time}",
+  "error-load": "Failed to load the order book"
 }

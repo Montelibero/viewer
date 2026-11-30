@@ -1,7 +1,22 @@
-import { getHorizonURL, shorten } from '../common.js';
-import { findCounterAssets } from '../asset-utils.js';
+import { getHorizonURL, shorten, cachedFetchJson } from '../common.js';
+import { mountPairBar } from '../pair-bar.js';
 
 const horizonBase = getHorizonURL();
+// Horizon answers are reused for a while (the page shows their time and has a "Refresh" button)
+const CACHE_MS = { book: 30 * 1000, quote: 60 * 1000, pool: 5 * 60 * 1000, maxAge: 10 * 60 * 1000 };
+
+let alive = true;
+let runId = 0; // generation of the latest load, shared by all visits of this view
+let visitSeq = 0; // the current visit of this view (the pair bar keeps working across its loads)
+let liveCharts = []; // created by the current view, destroyed on cleanup
+
+/** Stops in-flight loads and frees the charts when the router swaps the view. */
+export function cleanup() {
+    alive = false;
+    liveCharts.forEach((chart) => chart.destroy());
+    liveCharts = [];
+}
+
 const FIAT_CODES = new Set(['USD', 'USDC', 'USDT', 'EUR', 'EURC', 'GBP', 'JPY', 'AUD', 'CHF', 'CAD', 'BRL', 'MXN', 'CNY', 'HKD']);
 
 async function loadChartJs() {
@@ -18,6 +33,10 @@ async function loadChartJs() {
 export async function init(params, i18n) {
     const { t } = i18n;
     const [assetParam] = params;
+    alive = true;
+    runId++; // invalidates whatever a previous visit left in flight
+    const visit = ++visitSeq;
+    const isCurrent = (run) => alive && run === runId;
 
     let baseCode = '';
     let baseIssuer = '';
@@ -34,11 +53,9 @@ export async function init(params, i18n) {
 
     const btnBack = document.getElementById('btn-back');
     const baseCodeDisplay = document.getElementById('base-code-display');
-    const selectWrapper = document.getElementById('select-wrapper');
-    const selectEl = document.getElementById('counter-select');
-    const manualInput = document.getElementById('manual-input');
-    const btnShow = document.getElementById('btn-show');
-    const btnSwapPair = document.getElementById('btn-swap-pair');
+    const pairBar = document.getElementById('pair-bar');
+    const btnRefresh = document.getElementById('btn-refresh');
+    const dataAsOf = document.getElementById('data-as-of');
     const container = document.getElementById('orderbook-container');
     const errorBox = document.getElementById('error-box');
     const errorMsg = document.getElementById('error-message');
@@ -59,11 +76,8 @@ export async function init(params, i18n) {
 
     if (btnBack) btnBack.href = `/asset/${encodeURIComponent(assetParam)}`;
     if (baseCodeDisplay) baseCodeDisplay.textContent = shorten(baseCode);
-    if (selectWrapper && !baseCode) selectWrapper.classList.add('is-loading');
-    if (btnSwapPair) btnSwapPair.disabled = true;
 
     let currentCounter = null;
-    let charts = [];
     let lastBids = [];
     let lastAsks = [];
     const TOP_LEVELS = 30;
@@ -91,105 +105,20 @@ export async function init(params, i18n) {
         if (errorBox) errorBox.classList.add('is-hidden');
     }
 
-    // Populate Selector
-    findCounterAssets(baseCode, baseIssuer).then(counters => {
-        selectEl.innerHTML = `<option value="" selected disabled>${t('select-counter') || 'Select Pair'}</option>`;
-        if (selectWrapper) selectWrapper.classList.remove('is-loading');
-
-        counters.forEach(c => {
-            const opt = document.createElement('option');
-            opt.value = JSON.stringify(c);
-            const issuerShort = c.issuer ? ` (${shorten(c.issuer)})` : '';
-            opt.textContent = `${c.code}${issuerShort}`;
-            selectEl.appendChild(opt);
-        });
-
-        // Handle URL param 'counter'
-        const urlParams = new URLSearchParams(window.location.search);
-        const counterParam = urlParams.get('counter');
-        if (counterParam) {
-            let targetCode = counterParam;
-            let targetIssuer = null;
-            if (counterParam.includes('-')) {
-                const parts = counterParam.split('-');
-                targetCode = parts[0];
-                targetIssuer = parts[1];
-            }
-
-            let found = null;
-            // Native check
-            if (targetCode === 'XLM' && !targetIssuer) {
-                found = [...selectEl.options].find(o => o.value && JSON.parse(o.value).type === 'native');
-            } else {
-                found = [...selectEl.options].find(o => {
-                    if (!o.value) return false;
-                    const v = JSON.parse(o.value);
-                    return v.code === targetCode && v.issuer === targetIssuer;
-                });
-            }
-
-            if (found) {
-                selectEl.value = found.value;
-                triggerLoad(JSON.parse(found.value));
-            } else {
-                manualInput.value = counterParam;
-                btnShow.click();
-            }
-        }
-    }).catch(e => {
-        console.error(e);
-        selectEl.innerHTML = `<option>${t('error-loading-pairs') || 'Error loading pairs'}</option>`;
+    // Pair selector, manual input, swap and the page tabs; the URL is kept by the bar
+    mountPairBar(pairBar, {
+        baseCode,
+        baseIssuer,
+        page: 'orderbook',
+        t,
+        onChange: (counter) => {
+            if (!alive || visit !== visitSeq) return; // the user already left this view
+            triggerLoad(counter);
+        },
     });
 
-    selectEl.addEventListener('change', () => {
-        if (!selectEl.value) return;
-        const p = JSON.parse(selectEl.value);
-        manualInput.value = '';
-        triggerLoad(p);
-    });
-
-    btnShow.addEventListener('click', () => {
-        const val = manualInput.value.trim();
-        if (!val) return;
-        let code, issuer, type;
-        if (val.toUpperCase() === 'XLM') {
-            code = 'XLM';
-            type = 'native';
-        } else {
-            if (val.includes('-')) {
-                const parts = val.split('-');
-                code = parts[0];
-                issuer = parts[1];
-                type = 'credit_alphanum';
-            } else {
-                showError('Invalid format. Use CODE-ISSUER');
-                return;
-            }
-        }
-        triggerLoad({ code, issuer, type });
-    });
-
-    function formatAssetParam(asset) {
-        if (!asset) return '';
-        if (asset.type === 'native' || asset.code === 'XLM') return 'XLM';
-        if (!asset.code || !asset.issuer) return '';
-        return `${asset.code}-${asset.issuer}`;
-    }
-
-    if (btnSwapPair) {
-        btnSwapPair.addEventListener('click', () => {
-            if (!currentCounter || !baseCode) return;
-            const baseAsset = getAssetDetails(baseCode, baseIssuer);
-            const counterAsset = getAssetDetails(currentCounter.code, currentCounter.issuer);
-            const newBase = formatAssetParam(counterAsset);
-            const newCounter = formatAssetParam(baseAsset);
-            if (!newBase || !newCounter) return;
-            const url = new URL(window.location);
-            url.pathname = `/asset/${encodeURIComponent(newBase)}/orderbook`;
-            url.searchParams.set('counter', newCounter);
-            window.history.pushState(null, '', url);
-            window.dispatchEvent(new Event('popstate'));
-        });
+    if (btnRefresh) {
+        btnRefresh.addEventListener('click', () => loadData(true));
     }
 
     Object.values(logToggles).forEach(toggle => {
@@ -218,21 +147,20 @@ export async function init(params, i18n) {
 
     function triggerLoad(counter) {
         currentCounter = counter;
-        if (btnSwapPair) btnSwapPair.disabled = false;
-        const url = new URL(window.location);
-        const id = counter.type === 'native' ? 'XLM' : `${counter.code}-${counter.issuer}`;
-        url.searchParams.set('counter', id);
-        window.history.replaceState(null, '', url);
         loadData();
     }
 
-    async function loadData() {
+    /** `force` bypasses the cache (the "Refresh" button). */
+    async function loadData(force = false) {
         if (!currentCounter) return;
+        const run = ++runId;
         clearError();
         container.classList.remove('is-hidden');
+        if (btnRefresh) btnRefresh.classList.add('is-loading');
 
         try {
             await loadChartJs();
+            if (!isCurrent(run)) return;
 
             const params = new URLSearchParams();
             if (baseCode === 'XLM') {
@@ -253,9 +181,10 @@ export async function init(params, i18n) {
             params.set('limit', 200);
 
             const url = `${horizonBase}/order_book?${params.toString()}`;
-            const res = await fetch(url);
-            if (!res.ok) throw new Error('Failed to fetch orderbook');
-            const data = await res.json();
+            const entry = await cachedFetchJson(url, { ttlMs: CACHE_MS.book, maxAgeMs: CACHE_MS.maxAge, force });
+            if (!isCurrent(run)) return;
+            const data = entry.data;
+            renderDataAsOf(entry);
 
             // In Stellar, orderbook bids return the amount of the counter asset.
             // We convert it to base asset here so the rest of the UI can treat
@@ -267,15 +196,24 @@ export async function init(params, i18n) {
                 return { ...bid, amount: baseAmount.toFixed(7) };
             });
 
-            renderOrderbook(normalizedBids, data.asks || []);
+            renderOrderbook(normalizedBids, data.asks || [], force, run);
 
         } catch (e) {
             console.error(e);
-            showError(e.message);
+            if (isCurrent(run)) showError(t('error-load'));
+        } finally {
+            if (isCurrent(run) && btnRefresh) btnRefresh.classList.remove('is-loading');
         }
     }
 
-    function renderOrderbook(bids, asks) {
+    function renderDataAsOf(entry) {
+        if (!dataAsOf) return;
+        const time = new Date(entry.time).toLocaleTimeString(i18n.lang(), { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        dataAsOf.textContent = entry.failed ? t('stale-data', { time }) : t('data-as-of', { time });
+        dataAsOf.classList.toggle('has-text-danger', Boolean(entry.failed));
+    }
+
+    function renderOrderbook(bids, asks, force = false, run = runId) {
         lastBids = bids;
         lastAsks = asks;
 
@@ -286,11 +224,11 @@ export async function init(params, i18n) {
 
         renderOrderbookTables(bids, asks);
         renderCharts(bids, asks);
-        renderSwapQuotes(bids, asks);
-        renderPoolForPair();
+        renderSwapQuotes(bids, asks, force, run);
+        renderPoolForPair(force, run);
     }
 
-    async function renderPoolForPair() {
+    async function renderPoolForPair(force = false, run = runId) {
         const box = document.getElementById('pool-box');
         const content = document.getElementById('pool-content');
         if (!box || !content || !currentCounter) return;
@@ -304,19 +242,17 @@ export async function init(params, i18n) {
 
         try {
             const url = `${horizonBase}/liquidity_pools?reserves=${encodeURIComponent(`${baseId},${counterId}`)}&limit=5`;
-            const res = await fetch(url);
-            if (!res.ok) return;
-            const data = await res.json();
-            const pools = data?._embedded?.records || [];
+            const entry = await cachedFetchJson(url, { ttlMs: CACHE_MS.pool, maxAgeMs: CACHE_MS.maxAge, force });
+            if (!isCurrent(run)) return;
+            const pools = entry.data?._embedded?.records || [];
             if (!pools.length) return;
 
-            // Pick the pool with the largest reserve of the base asset.
-            pools.sort((a, b) => {
+            // Pick the pool with the largest reserve of the base asset (the cached array stays as it is)
+            const pool = [...pools].sort((a, b) => {
                 const aRes = (a.reserves || []).find(r => r.asset === baseId);
                 const bRes = (b.reserves || []).find(r => r.asset === baseId);
                 return parseFloat(bRes?.amount || 0) - parseFloat(aRes?.amount || 0);
-            });
-            const pool = pools[0];
+            })[0];
             const reserves = pool.reserves || [];
             const baseRes = reserves.find(r => r.asset === baseId);
             const counterRes = reserves.find(r => r.asset === counterId);
@@ -597,8 +533,8 @@ export async function init(params, i18n) {
     }
 
     function destroyCharts() {
-        charts.forEach(item => item.destroy());
-        charts = [];
+        liveCharts.forEach(item => item.destroy());
+        liveCharts = [];
     }
 
     function makeDepthDataset(label, points, color, fillColor, options = {}) {
@@ -654,7 +590,7 @@ export async function init(params, i18n) {
                 }
             }
         });
-        charts.push(chart);
+        liveCharts.push(chart);
     }
 
     function createBarChart(id, labels, datasets, options = {}) {
@@ -686,7 +622,7 @@ export async function init(params, i18n) {
                 }
             }
         });
-        charts.push(chart);
+        liveCharts.push(chart);
     }
 
     function renderCharts(bids, asks) {
@@ -810,7 +746,7 @@ export async function init(params, i18n) {
         return [1, 10, 100, 1000];
     }
 
-    async function fetchStrictSendQuote(sourceAsset, destinationAsset, amount) {
+    async function fetchStrictSendQuote(sourceAsset, destinationAsset, amount, force = false) {
         const params = new URLSearchParams();
         appendAssetParams(params, sourceAsset, 'source');
         params.set('source_amount', amount.toString());
@@ -818,12 +754,13 @@ export async function init(params, i18n) {
         params.set('limit', 1);
 
         const url = `${horizonBase}/paths/strict-send?${params.toString()}`;
-        const res = await fetch(url);
-        if (!res.ok) return null;
-        const data = await res.json();
-        const record = data?._embedded?.records?.[0];
-        if (!record) return null;
-        return parseFloat(record.destination_amount);
+        try {
+            const entry = await cachedFetchJson(url, { ttlMs: CACHE_MS.quote, maxAgeMs: CACHE_MS.maxAge, force });
+            const record = entry.data?._embedded?.records?.[0];
+            return record ? parseFloat(record.destination_amount) : null;
+        } catch (e) {
+            return null;
+        }
     }
 
     function renderAveragePrices(bids, asks, sellQuotes, buyQuotes) {
@@ -856,7 +793,7 @@ export async function init(params, i18n) {
         }
     }
 
-    async function renderSwapQuotes(bids, asks) {
+    async function renderSwapQuotes(bids, asks, force = false, run = runId) {
         if (!swapSellBody || !swapBuyBody || !swapBaseLabel || !swapCounterLabel) return;
         swapSellBody.innerHTML = '';
         swapBuyBody.innerHTML = '';
@@ -875,13 +812,14 @@ export async function init(params, i18n) {
         const counterAmounts = pickSwapAmounts(counterAsset.code, counterPriceHint);
 
         const sellQuotes = await Promise.all(baseAmounts.map(async amount => {
-            const received = await fetchStrictSendQuote(baseAsset, counterAsset, amount);
+            const received = await fetchStrictSendQuote(baseAsset, counterAsset, amount, force);
             return { amount, received };
         }));
         const buyQuotes = await Promise.all(counterAmounts.map(async amount => {
-            const received = await fetchStrictSendQuote(counterAsset, baseAsset, amount);
+            const received = await fetchStrictSendQuote(counterAsset, baseAsset, amount, force);
             return { amount, received };
         }));
+        if (!isCurrent(run)) return; // a newer pair or refresh owns the tables now
 
         let hasData = false;
 

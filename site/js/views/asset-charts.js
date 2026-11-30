@@ -1,5 +1,5 @@
 import { getHorizonURL, shorten } from '../common.js';
-import { findCounterAssets } from '../asset-utils.js';
+import { mountPairBar } from '../pair-bar.js';
 
 const horizonBase = getHorizonURL();
 
@@ -40,6 +40,7 @@ let alive = true;
 let liveCharts = []; // created by the current view, destroyed on cleanup
 let runId = 0; // generation of the latest load; shared by all visits of this view, so that
 // asynchronous work started by an earlier visit (before the router called cleanup) never resumes
+let visitSeq = 0; // the current visit of this view (the pair bar keeps working across its loads)
 
 /** Stops in-flight loads and frees the charts when the router swaps the view. */
 export function cleanup() {
@@ -68,14 +69,11 @@ export async function init(params, i18n) {
     // UI Elements are already in DOM via router
     const btnBack = document.getElementById('btn-back');
     const baseCodeDisplay = document.getElementById('base-code-display');
-    const selectWrapper = document.getElementById('select-wrapper');
-    const selectEl = document.getElementById('counter-select');
-    const manualInput = document.getElementById('manual-input');
-    const btnShow = document.getElementById('btn-show');
+    const pairBar = document.getElementById('pair-bar');
     const chartsContainer = document.getElementById('charts-container');
     const errorBox = document.getElementById('error-box');
     const errorMsg = document.getElementById('error-message');
-    const tabs = document.querySelectorAll('.tabs li');
+    const tabs = document.querySelectorAll('.tabs li[data-res]'); // resolution tabs; the pair bar has tabs of its own
     const loadMoreWrapper = document.getElementById('load-more-wrapper');
     const btnLoadMore = document.getElementById('btn-load-more');
     const volumeLogToggle = document.getElementById('volume-log-toggle');
@@ -92,12 +90,11 @@ export async function init(params, i18n) {
 
     alive = true;
     runId++; // invalidates whatever a previous visit left in flight
-    const visit = runId;
+    const visit = ++visitSeq;
 
     // Init UI text
     if (btnBack) btnBack.href = `/asset/${encodeURIComponent(assetParam)}`;
     if (baseCodeDisplay) baseCodeDisplay.textContent = shorten(baseCode);
-    if (selectWrapper && !baseCode) selectWrapper.classList.add('is-loading');
 
     // --- State ---
     let currentCounter = null; // { code, issuer, type }
@@ -142,86 +139,16 @@ export async function init(params, i18n) {
         });
     }
 
-    // Load Pools to populate dropdown
-    findCounterAssets(baseCode, baseIssuer).then(counters => {
-        if (!isCurrent(visit)) return; // the user already left or chose something
-        selectEl.innerHTML = `<option value="" selected disabled>${t('select-counter')}</option>`;
-        if (selectWrapper) selectWrapper.classList.remove('is-loading');
-
-        counters.forEach(p => {
-            const opt = document.createElement('option');
-            // Store as JSON in value
-            opt.value = JSON.stringify(p);
-            const issuerShort = p.issuer ? ` (${shorten(p.issuer)})` : '';
-            opt.textContent = `${p.code}${issuerShort}`;
-            selectEl.appendChild(opt);
-        });
-
-        // Handle pre-selection from URL
-        const urlParams = new URLSearchParams(window.location.search);
-        const counterParam = urlParams.get('counter');
-        if (counterParam) {
-            // Param format: CODE-ISSUER or XLM
-            let targetCode = counterParam;
-            let targetIssuer = null;
-            if (counterParam.includes('-')) {
-                const parts = counterParam.split('-');
-                targetCode = parts[0];
-                targetIssuer = parts[1];
-            }
-
-            let found = null;
-            if (targetCode === 'XLM' && !targetIssuer) {
-                found = [...selectEl.options].find(o => o.value && JSON.parse(o.value).type === 'native');
-            } else {
-                found = [...selectEl.options].find(o => {
-                    if (!o.value) return false;
-                    const v = JSON.parse(o.value);
-                    return v.code === targetCode && v.issuer === targetIssuer;
-                });
-            }
-            if (found) {
-                selectEl.value = found.value;
-                selectPair(JSON.parse(found.value));
-                return;
-            }
-
-            // If not found in dropdown, use manual load logic
-            manualInput.value = counterParam;
-            btnShow.click();
-        }
-    }).catch(e => {
-        console.error(e);
-        selectEl.innerHTML = `<option>${t('error-loading-pools')}</option>`;
-    });
-
-    // Interaction
-    selectEl.addEventListener('change', () => {
-        if (!selectEl.value) return;
-        const p = JSON.parse(selectEl.value);
-        manualInput.value = ''; // clear manual
-        selectPair(p);
-    });
-
-    btnShow.addEventListener('click', () => {
-        const val = manualInput.value.trim();
-        if (!val) return;
-
-        let code, issuer, type;
-        if (val.toUpperCase() === 'XLM') {
-            code = 'XLM';
-            type = 'native';
-        } else if (val.includes('-')) {
-            const parts = val.split('-');
-            code = parts[0];
-            issuer = parts[1];
-            type = 'credit_alphanum'; // approximate
-        } else {
-            showError(t('invalid-format'));
-            return;
-        }
-
-        selectPair({ code, issuer, type });
+    // Pair selector, manual input, swap and the page tabs; the URL is kept by the bar
+    mountPairBar(pairBar, {
+        baseCode,
+        baseIssuer,
+        page: 'charts',
+        t,
+        onChange: (counter) => {
+            if (!alive || visit !== visitSeq) return; // the user already left this view
+            selectPair(counter);
+        },
     });
 
     tabs.forEach(tab => {
@@ -253,13 +180,6 @@ export async function init(params, i18n) {
 
     async function selectPair(counter) {
         currentCounter = counter;
-
-        // Update URL
-        const url = new URL(window.location);
-        const id = counter.type === 'native' ? 'XLM' : `${counter.code}-${counter.issuer}`;
-        url.searchParams.set('counter', id);
-        window.history.replaceState(null, '', url);
-
         resetRange();
         resetArchive();
         updateControls();

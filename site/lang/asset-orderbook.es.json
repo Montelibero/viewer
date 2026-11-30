@@ -25,5 +25,14 @@
   "swap-send": "Enviar",
   "swap-receive": "Recibir",
   "swap-price": "Precio",
-  "swap-no-path": "No se encontró una ruta de swap."
+  "swap-no-path": "No se encontró una ruta de swap.",
+  "loading-pools": "Cargando pares...",
+  "error-loading-pools": "Error al cargar pares",
+  "invalid-format": "Formato inválido. Use CODE-ISSUER",
+  "tab-orderbook": "Libro de órdenes",
+  "tab-charts": "Gráficos",
+  "data-as-of": "Datos a las {time}",
+  "refresh": "Actualizar",
+  "stale-data": "No se pudo actualizar, se muestran los datos de las {time}",
+  "error-load": "No se pudo cargar el libro de órdenes"
 }

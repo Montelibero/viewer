@@ -1,79 +1,10 @@
 // End-to-end checks of /asset/<asset>/charts (the extended-history archive, see
-// site/js/views/asset-charts.js) against a built Docker image. They drive a real browser,
-// the real Horizon and the real GitHub archive.
-//
-// The repository has no npm dependencies, so Playwright is looked up outside of it.
-//
-//   docker build -t stellar_viewer:e2e . && docker run -d --rm --name viewer-e2e -p 127.0.0.1:8089:80 stellar_viewer:e2e
-//   npm install --prefix /tmp/pw playwright && (cd /tmp/pw && npx playwright install chromium)   # once
-//   PLAYWRIGHT_DIR=/tmp/pw/node_modules node scripts/e2e/asset-charts.e2e.mjs
-//   ONLY="1 3e 6" node scripts/e2e/asset-charts.e2e.mjs           # selected scenarios
-//   docker rm -f viewer-e2e
-//
-// Environment: VIEWER_URL (default http://127.0.0.1:8089), PLAYWRIGHT_DIR (a directory to resolve
-// playwright or playwright-core from), CHROMIUM (executable path; by default the newest Playwright
-// headless shell in ~/.cache/ms-playwright, or whatever the installed Playwright knows).
-//
-// Horizon allows 100 requests per 5 minutes per IP: do not run the full suite more often.
-import { createRequire } from 'node:module';
-import fs from 'node:fs';
-import os from 'node:os';
+// site/js/views/asset-charts.js). How to run: see scripts/e2e/lib.mjs.
+import { BASE, I, REPO, ONLY, OUT, NETWORK, log, failures, check, iso, launch, newPage, waitSettled, click, open, remoteOf, horizonCount } from './lib.mjs';
 import path from 'node:path';
 
-const require = createRequire(import.meta.url);
-const loadPlaywright = () => {
-    const dirs = [process.env.PLAYWRIGHT_DIR, process.cwd(), path.join(os.homedir(), 'node_modules')].filter(Boolean);
-    for (const dir of dirs) {
-        for (const name of ['playwright', 'playwright-core']) {
-            try { return require(require.resolve(name, { paths: [dir] })); } catch (e) { /* try the next location */ }
-        }
-    }
-    throw new Error('Playwright is not installed: npm install --prefix /tmp/pw playwright && (cd /tmp/pw && npx playwright install chromium), then PLAYWRIGHT_DIR=/tmp/pw/node_modules');
-};
-const { chromium } = loadPlaywright();
-
-const findChromium = () => {
-    if (process.env.CHROMIUM) return process.env.CHROMIUM;
-    const root = path.join(os.homedir(), '.cache', 'ms-playwright');
-    const shells = fs.existsSync(root) ? fs.readdirSync(root).filter((d) => d.startsWith('chromium_headless_shell-')) : [];
-    shells.sort((a, b) => parseInt(b.split('-').pop(), 10) - parseInt(a.split('-').pop(), 10));
-    for (const dir of shells) {
-        const exe = path.join(root, dir, 'chrome-headless-shell-linux64', 'chrome-headless-shell');
-        if (fs.existsSync(exe)) return exe;
-    }
-    return undefined;
-};
-const OUT = path.join(os.tmpdir(), 'viewer-e2e'); // screenshots
-fs.mkdirSync(OUT, { recursive: true });
-
-const BASE = process.env.VIEWER_URL || 'http://127.0.0.1:8089';
-const I = 'GACKTN5DAZGWXRWB2WLM6OPBDHAMT6SJNGLJZPQMEZBUR4JUGBX2UK7V';
-const REPO = 'https://github.com/Montelibero/MTLHistory';
-const ONLY = process.env.ONLY ? process.env.ONLY.split(' ') : null;
-
-const log = (...a) => console.log(...a);
-const failures = [];
-const check = (name, ok, detail = '') => { log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`); if (!ok) failures.push(name); };
-const iso = (ms) => new Date(ms).toISOString();
-const browser = await chromium.launch({ executablePath: findChromium(), headless: true });
-
-const horizonCache = new Map(); // liquidity_pools / offers lookups are the same in every scenario
-const cacheLookups = async (route) => {
-  const url = route.request().url();
-  if (horizonCache.has(url)) return route.fulfill(horizonCache.get(url));
-  const response = await route.fetch();
-  const entry = { status: response.status(), headers: response.headers(), body: await response.body() };
-  if (response.status() === 200) horizonCache.set(url, entry);
-  await route.fulfill(entry);
-};
-const watch = (page, sink) => {
-  page.route(/horizon\.stellar\.org\/(liquidity_pools|offers)\?/, cacheLookups);
-  page.on('pageerror', (e) => sink.errors.push('pageerror: ' + e.message));
-  page.on('console', (m) => { if (m.type() === 'error') sink.errors.push('console: ' + m.text()); });
-  page.on('response', (r) => { if (r.status() >= 400) sink.errors.push(`http ${r.status()} ${r.url()}`); });
-  page.on('request', (r) => sink.requests.push(r.url()));
-};
-const desktop = (locale = 'ru-RU') => browser.newContext({ viewport: { width: 1200, height: 900 }, locale });
+const browser = await launch();
+const desktop = async (locale = 'ru-RU') => { const { page, sink } = await newPage(browser, { locale }); return { page, sink, ctx: sink.context }; };
 const state = (page) => page.evaluate(() => {
   const pts = (id) => { const c = Chart.getChart(id); const ds = c.data.datasets[0]; return { chart: c, pts: ds._data || ds.data }; };
   const p = pts('price-chart'), v = pts('volume-chart'), n = pts('count-chart');
@@ -98,40 +29,16 @@ const ui = (page) => page.evaluate(() => ({
   status: document.getElementById('archive-status').textContent,
   statusDanger: document.getElementById('archive-status').classList.contains('has-text-danger'),
   error: document.getElementById('error-box').classList.contains('is-hidden') ? null : document.getElementById('error-message').textContent,
-  activeTab: document.querySelector('.tabs li.is-active')?.dataset.res,
+  activeTab: document.querySelector('.tabs li.is-active[data-res]')?.dataset.res, // resolution tabs; the pair bar has tabs of its own
   buttons: [...document.querySelectorAll('#archive-buttons button')].filter((b) => b.offsetParent !== null).map((b) => b.textContent),
 }));
-const NETWORK = /trade_aggregations|\/data\/trades\/|githubusercontent|jsdelivr\.net\/gh\//;
-const waitSettled = async (page) => {
-  await page.waitForFunction(() => !document.querySelector('#archive-controls .is-loading, #load-more-wrapper .is-loading'));
-  await page.waitForLoadState('networkidle');
-  await page.waitForTimeout(400);
-};
-const click = async (page, selector) => {
-  const first = page.waitForResponse((r) => NETWORK.test(r.url()));
-  await Promise.all([first, page.click(selector)]);
-  await waitSettled(page);
-};
-const open = async (page, url, sink) => {
-  for (let attempt = 0; ; attempt++) {
-    await page.goto(url);
-    try { await page.waitForSelector('#charts-container:not(.is-hidden)', { timeout: 30000 }); await waitSettled(page); return; }
-    catch (e) {
-      const err = await page.evaluate(() => document.getElementById('error-message').textContent);
-      if (attempt < 2 && /HTTP 5\d\d/.test(err)) { console.log('upstream 5xx, retrying:', err); await page.waitForTimeout(5000); continue; }
-      console.log('OPEN FAILED', url, JSON.stringify({ err, hasChart: await page.evaluate(() => !!window.Chart) }), sink ? sink.errors.join(' || ') : '');
-      throw e;
-    }
-  }
-};
-const remoteOf = (sink) => sink.requests.filter((r) => /githubusercontent|jsdelivr\.net\/gh\//.test(r));
 const priceMap = async (page) => new Map(await page.evaluate(() => { const c = Chart.getChart('price-chart'); const ds = c.data.datasets[0]; return (ds._data || ds.data).map((q) => [q.x, q.y]); }));
 const volMap = async (page) => new Map(await page.evaluate(() => { const c = Chart.getChart('volume-chart'); const ds = c.data.datasets[0]; return (ds._data || ds.data).map((q) => [q.x, q.y]); }));
 const tooltipTitle = (page, chartId, x) => page.evaluate(([id, x]) => { const c = Chart.getChart(id); return c.options.plugins.tooltip.callbacks.title([{ parsed: { x }, chart: c }]); }, [chartId, x]);
 
 // ---------- 1. archive pair, direct direction ----------
 async function test1() {
-  const ctx = await desktop(); const page = await ctx.newPage(); const sink = { errors: [], requests: [] }; watch(page, sink);
+  const { page, sink, ctx } = await desktop();
   await open(page, `${BASE}/asset/MTLRECT-${I}/charts?counter=EURMTL-${I}`, sink);
   let s = await state(page), u = await ui(page);
   log('1a initial 1h:', s.n, 'points', iso(s.first), '..', iso(s.last), '| x:', s.xTicks.join(' | '));
@@ -204,7 +111,7 @@ async function test1() {
 
 // ---------- 2. reversed pair: EURMTL base, MTL counter ----------
 async function test2() {
-  const ctx = await desktop('en-US'); const page = await ctx.newPage(); const sink = { errors: [], requests: [] }; watch(page, sink);
+  const { page, sink, ctx } = await desktop('en-US');
   await open(page, `${BASE}/asset/EURMTL-${I}/charts?counter=MTL-${I}`, sink);
   let s = await state(page); const u = await ui(page);
   log('2a reversed:', s.n, 'points', iso(s.first), '..', iso(s.last), '| banner:', u.banner, '| label:', s.labels.price);
@@ -233,7 +140,7 @@ async function test2() {
 
 // ---------- 3. pair without an archive: EURMTL/XLM ----------
 async function test3() {
-  const ctx = await desktop(); const page = await ctx.newPage(); const sink = { errors: [], requests: [] }; watch(page, sink);
+  const { page, sink, ctx } = await desktop();
   await open(page, `${BASE}/asset/EURMTL-${I}/charts?counter=XLM`, sink);
   let s = await state(page); let u = await ui(page);
   log('3a plain pair:', s.n, 'points', iso(s.first), '..', iso(s.last), '| loadMore:', u.loadMoreVisible, '| archiveControls:', u.archiveControls, '| banner:', u.banner);
@@ -255,7 +162,7 @@ async function test3() {
 
 // ---------- 3e. a month file that fails to load ----------
 async function test3e() {
-  const ctx = await desktop(); const page = await ctx.newPage(); const sink = { errors: [], requests: [] }; watch(page, sink);
+  const { page, sink, ctx } = await desktop();
   await open(page, `${BASE}/asset/MTLRECT-${I}/charts?counter=EURMTL-${I}`, sink);
   const blocked = (url) => url.href.endsWith('/MTLRECT-EURMTL/15m/2024-05.json');
   await page.route(blocked, (route) => route.abort());
@@ -275,7 +182,7 @@ async function test3e() {
 
 // ---------- 4. image built without data -> GitHub ----------
 async function test4() {
-  const ctx = await desktop('en-US'); const page = await ctx.newPage(); const sink = { errors: [], requests: [] }; watch(page, sink);
+  const { page, sink, ctx } = await desktop('en-US');
   await page.route((url) => url.href.startsWith(`${BASE}/data/trades/`), (route) => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: '<!DOCTYPE html><html><body>spa</body></html>' }));
   await open(page, `${BASE}/asset/MTLRECT-${I}/charts?counter=EURMTL-${I}`, sink);
   await page.waitForTimeout(500);
@@ -298,10 +205,9 @@ const staleMetaRoute = async (page) => {
   await page.route((url) => url.href === `${BASE}/data/trades/meta.json`, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...realMeta, date: staleTo.slice(0, 10), window: { from: realMeta.window.from, to: staleTo } }) }));
 };
 const kindsOf = (sink) => sink.requests.filter((r) => /\/trades\/.*\.json/.test(r)).map((r) => `${r.includes('raw.githubusercontent') ? 'gh' : r.includes('jsdelivr') ? 'jsd' : r.includes('/data/') ? 'img' : 'hz'}:${r.split('/').pop()}`);
-const horizonCount = (sink) => sink.requests.filter((r) => r.includes('trade_aggregations')).length;
 
 async function test5a() { // live metadata available -> months missing from the image come from GitHub
-  const ctx = await desktop(); const page = await ctx.newPage(); const sink = { errors: [], requests: [] }; watch(page, sink);
+  const { page, sink, ctx } = await desktop();
   await staleMetaRoute(page);
   await open(page, `${BASE}/asset/MTLRECT-${I}/charts?counter=EURMTL-${I}`, sink);
   await click(page, '#btn-load-year');
@@ -314,7 +220,7 @@ async function test5a() { // live metadata available -> months missing from the 
 }
 
 async function test5b() { // GitHub blocked -> Horizon fills the gap after the stale archive
-  const ctx = await desktop(); const page = await ctx.newPage(); const sink = { errors: [], requests: [] }; watch(page, sink);
+  const { page, sink, ctx } = await desktop();
   await staleMetaRoute(page);
   await page.route((url) => /githubusercontent|jsdelivr\.net\/gh\//.test(url.href), (route) => route.abort());
   await open(page, `${BASE}/asset/MTLRECT-${I}/charts?counter=EURMTL-${I}`, sink);
@@ -333,8 +239,7 @@ async function test5b() { // GitHub blocked -> Horizon fills the gap after the s
 
 // ---------- 6. mobile layout ----------
 async function test6() {
-  const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, locale: 'ru-RU', deviceScaleFactor: 2 });
-  const page = await ctx.newPage(); const sink = { errors: [], requests: [] }; watch(page, sink);
+  const { page, sink, ctx } = await newPage(browser, { width: 360, height: 740, deviceScaleFactor: 2 });
   await open(page, `${BASE}/asset/MTL-${I}/charts?counter=EURMTL-${I}`, sink);
   let s = await state(page);
   const maxBars = await page.evaluate(() => Math.floor(Chart.getChart('volume-chart').width / 2));
@@ -353,7 +258,7 @@ async function test6() {
 
 // ---------- 7. native asset as the base: /asset/XLM/charts (pairs MTL-XLM / MTLRECT-XLM reversed) ----------
 async function test7() {
-  const ctx = await desktop(); const page = await ctx.newPage(); const sink = { errors: [], requests: [] }; watch(page, sink);
+  const { page, sink, ctx } = await desktop();
   await open(page, `${BASE}/asset/XLM/charts?counter=MTL-${I}`, sink);
   let s = await state(page); let u = await ui(page);
   log('7a XLM base:', s.n, 'points', iso(s.first), '..', iso(s.last), '| banner:', u.banner, '| label:', s.labels.price, '/', s.labels.volume);
@@ -378,7 +283,7 @@ async function test7() {
 
 // ---------- 8. leaving the view during a load and coming back: no zombie work ----------
 async function test8() {
-  const ctx = await desktop(); const page = await ctx.newPage(); const sink = { errors: [], requests: [] }; watch(page, sink);
+  const { page, sink, ctx } = await desktop();
   let release = null; let holdNext = false; let archiveRequests = 0;
   await page.route((url) => url.href.includes('trade_aggregations'), async (route) => {
     if (holdNext) { holdNext = false; await new Promise((r) => { release = r; }); }
@@ -407,7 +312,7 @@ async function test8() {
 
 // ---------- 3f. month files missing from the image and GitHub down: a failure, not a false "complete" ----------
 async function test3f() {
-  const ctx = await desktop(); const page = await ctx.newPage(); const sink = { errors: [], requests: [] }; watch(page, sink);
+  const { page, sink, ctx } = await desktop();
   await page.route((url) => url.href.startsWith(`${BASE}/data/trades/`) && !url.href.endsWith('meta.json'), (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!DOCTYPE html><html></html>' }));
   await page.route((url) => /githubusercontent|jsdelivr\.net\/gh\//.test(url.href), (route) => route.abort());
   await open(page, `${BASE}/asset/MTLRECT-${I}/charts?counter=EURMTL-${I}`, sink);
@@ -422,8 +327,7 @@ async function test3f() {
 // ---------- 9. axis labels in time zones that are not multiples of the tick step ----------
 async function test9() {
   for (const tz of ['Europe/Moscow', 'Asia/Kolkata', 'UTC']) {
-    const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 }, locale: 'ru-RU', timezoneId: tz });
-    const page = await ctx.newPage(); const sink = { errors: [], requests: [] }; watch(page, sink);
+    const { page, sink, ctx } = await newPage(browser, { timezoneId: tz });
     await open(page, `${BASE}/asset/EURMTL-${I}/charts?counter=XLM`, sink);
     await click(page, '.tabs li[data-res="900000"]');
     const s = await state(page);
@@ -434,14 +338,29 @@ async function test9() {
     check(`9 ${tz}: no errors`, sink.errors.length === 0, sink.errors.join(' || '));
     await ctx.close();
   }
-  const ctx = await desktop(); const page = await ctx.newPage(); const sink = { errors: [], requests: [] }; watch(page, sink);
+  const { page, sink, ctx } = await desktop();
   await open(page, `${BASE}/asset/EURMTL-${I}/charts?counter=XLM`, sink); // 1h default: 200 hours -> 2-day ticks
   const s = await state(page);
   log('9 1h (200h):', s.xTicks.join(' | '));
   check('9 the first day tick carries the year', /^\d\d\.\d\d\.\d{4}$/.test(s.xTicks[0]) && /^\d\d\.\d\d$/.test(s.xTicks[1]), s.xTicks.join(' | '));
   await ctx.close();
 }
-const tests = { 1: test1, 2: test2, 3: test3, '3e': test3e, '3f': test3f, 4: test4, 7: test7, 8: test8, 9: test9, '5a': test5a, '5b': test5b, 6: test6 };
+// ---------- 10. the pair bar: another pair picked in place after the first load ----------
+async function test10() {
+  const { page, sink, ctx } = await desktop();
+  await open(page, `${BASE}/asset/MTLRECT-${I}/charts?counter=EURMTL-${I}`, sink);
+  await page.selectOption('#counter-select', { label: 'XLM' }); await waitSettled(page);
+  let s = await state(page); let u = await ui(page);
+  log('10a XLM picked in the list:', s.labels.price, '|', s.n, 'points |', page.url().replace(BASE, '').slice(0, 60), '| banner:', (u.banner || '').slice(0, 60));
+  check('10a a pair picked after the first load replaces the chart', s.labels.price === 'Цена (XLM)' && s.n > 50 && page.url().endsWith('counter=XLM') && /18 октября 2025/.test(u.banner || ''), `${s.labels.price} ${page.url()}`);
+  await page.selectOption('#counter-select', { label: 'EURMTL (GACK…UK7V)' }); await waitSettled(page);
+  s = await state(page); u = await ui(page);
+  check('10b and back to EURMTL once more', s.labels.price === 'Цена (EURMTL)' && s.n > 50 && page.url().endsWith(`counter=EURMTL-${I}`) && /2 января 2023/.test(u.banner || ''));
+  check('10 no errors', sink.errors.length === 0, sink.errors.join(' || '));
+  await ctx.close();
+}
+
+const tests = { 1: test1, 2: test2, 3: test3, '3e': test3e, '3f': test3f, 4: test4, 7: test7, 8: test8, 9: test9, 10: test10, '5a': test5a, '5b': test5b, 6: test6 };
 for (const [name, fn] of Object.entries(tests)) {
   if (ONLY && !ONLY.includes(name)) continue;
   console.log(`\n=== ${name} ===`);

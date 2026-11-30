@@ -290,6 +290,115 @@ export function decodeTextValue(input) {
     return { text, hex };
 }
 
+
+// --- Client-side cache for Horizon GET requests (Horizon sends Cache-Control: no-store) ---
+// Entries live in memory for the tab and in sessionStorage across reloads. `ttlMs` is how
+// long an entry is served without asking Horizon again, `maxAgeMs` how long a stale entry
+// may replace an error.
+const cacheMemory = new Map(); // key -> { data, time }
+const cachePending = new Map(); // key -> promise while a request is in flight
+const CACHE_STORAGE_PREFIX = 'viewerCache:';
+
+function cacheReadStorage(key) {
+    try {
+        const entry = JSON.parse(sessionStorage.getItem(CACHE_STORAGE_PREFIX + key) || 'null');
+        return entry && Number.isFinite(entry.time) && 'data' in entry ? entry : null;
+    } catch (e) {
+        return null; // quota or private mode: memory only
+    }
+}
+
+function cacheEntryTime(key) {
+    try {
+        return JSON.parse(sessionStorage.getItem(key) || '{}').time || 0; // a corrupt entry is the oldest
+    } catch (e) {
+        return 0;
+    }
+}
+
+function cacheEvictOldest(charsNeeded) {
+    const sized = Object.keys(sessionStorage)
+        .filter((k) => k.startsWith(CACHE_STORAGE_PREFIX))
+        .map((k) => ({ key: k, size: (sessionStorage.getItem(k) || '').length, time: cacheEntryTime(k) }))
+        .sort((a, b) => a.time - b.time);
+    let freed = 0;
+    for (const item of sized) {
+        if (freed >= charsNeeded) break;
+        sessionStorage.removeItem(item.key);
+        freed += item.size;
+    }
+}
+
+function cacheWriteStorage(key, entry) {
+    const name = CACHE_STORAGE_PREFIX + key;
+    const value = JSON.stringify(entry);
+    try {
+        sessionStorage.setItem(name, value);
+    } catch (e) {
+        // Out of quota: drop the oldest cached answers to make room for this one
+        try {
+            cacheEvictOldest(value.length);
+            sessionStorage.setItem(name, value);
+        } catch (e2) {
+            // memory only
+        }
+    }
+}
+
+/** Cached entry not older than `maxAgeMs` (a non-positive age is always a miss), or null. */
+export function cacheGet(key, maxAgeMs) {
+    if (!(maxAgeMs > 0)) return null;
+    const entry = cacheMemory.get(key) || cacheReadStorage(key);
+    if (!entry) return null;
+    cacheMemory.set(key, entry);
+    return Date.now() - entry.time > maxAgeMs ? null : entry;
+}
+
+export function cachePut(key, data) {
+    const entry = { data, time: Date.now() };
+    cacheMemory.set(key, entry);
+    cacheWriteStorage(key, entry);
+    return entry;
+}
+
+function cacheLoad(key, compute, maxAgeMs) {
+    if (cachePending.has(key)) return cachePending.get(key);
+    const pending = (async () => {
+        try {
+            return cachePut(key, await compute());
+        } catch (e) {
+            const stale = cacheGet(key, maxAgeMs);
+            if (stale) return { ...stale, failed: e };
+            throw e;
+        } finally {
+            cachePending.delete(key);
+        }
+    })();
+    cachePending.set(key, pending);
+    return pending;
+}
+
+/**
+ * GET JSON with a cache. Resolves to { data, time, failed? }, where `failed` is the error
+ * that a stale entry replaced (Horizon was not reachable).
+ */
+export async function cachedFetchJson(url, { ttlMs = 0, maxAgeMs = 0, force = false } = {}) {
+    const fresh = force ? null : cacheGet(url, ttlMs);
+    if (fresh) return fresh;
+    return cacheLoad(url, async () => {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+    }, maxAgeMs);
+}
+
+/** The same cache for a composite value: `compute` runs on a miss, its result is stored under `key`. */
+export async function cachedValue(key, compute, { ttlMs = 0, maxAgeMs = 0 } = {}) {
+    const fresh = cacheGet(key, ttlMs);
+    if (fresh) return fresh.data;
+    return (await cacheLoad(key, compute, maxAgeMs)).data;
+}
+
 export function setPageTitle(prefix) {
     const suffix = ' - Stellar Viewer';
     if (prefix) {

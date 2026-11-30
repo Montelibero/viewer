@@ -25,5 +25,14 @@
   "swap-send": "Отправить",
   "swap-receive": "Получить",
   "swap-price": "Цена",
-  "swap-no-path": "Путь для свапа не найден."
+  "swap-no-path": "Путь для свапа не найден.",
+  "loading-pools": "Загрузка пар...",
+  "error-loading-pools": "Ошибка загрузки пар",
+  "invalid-format": "Неверный формат. Используйте CODE-ISSUER",
+  "tab-orderbook": "Стакан",
+  "tab-charts": "Графики",
+  "data-as-of": "Данные на {time}",
+  "refresh": "Обновить",
+  "stale-data": "Не удалось обновить, показаны данные на {time}",
+  "error-load": "Не удалось загрузить стакан"
 }

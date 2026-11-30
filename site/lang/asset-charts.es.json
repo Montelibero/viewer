@@ -22,5 +22,8 @@
   "load-all": "Todo el historial",
   "archive-progress": "Cargando archivo: {done} de {total} meses",
   "archive-failed": "No se pudieron cargar {count} mes(es) del archivo",
-  "archive-complete": "Historial completo cargado (desde {since})"
+  "archive-complete": "Historial completo cargado (desde {since})",
+  "swap-pair": "Invertir par",
+  "tab-orderbook": "Libro de órdenes",
+  "tab-charts": "Gráficos"
 }

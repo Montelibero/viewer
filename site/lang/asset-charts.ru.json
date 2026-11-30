@@ -22,5 +22,8 @@
   "load-all": "Вся история",
   "archive-progress": "Загрузка архива: {done} из {total} мес.",
   "archive-failed": "Не удалось загрузить месяцев архива: {count}",
-  "archive-complete": "Вся история загружена (с {since})"
+  "archive-complete": "Вся история загружена (с {since})",
+  "swap-pair": "Поменять местами",
+  "tab-orderbook": "Стакан",
+  "tab-charts": "Графики"
 }

@@ -10,7 +10,7 @@ function getAllFiles(dir, fileList = []) {
         if (fs.statSync(filePath).isDirectory()) {
             getAllFiles(filePath, fileList);
         } else {
-            if (filePath.endsWith('.js')) {
+            if (filePath.endsWith('.js') || filePath.endsWith('.mjs')) {
                 fileList.push(filePath);
             }
         }

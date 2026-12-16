@@ -1,4 +1,4 @@
-import { shorten, getHorizonURL } from '../common.js';
+import { shorten, getHorizonURL, escapeHtml } from '../common.js';
 import { renderAsset } from '../operation-view.js';
 
 const horizonBase = getHorizonURL();
@@ -52,7 +52,7 @@ function applyFilters(list, filters) {
 
 function accountLink(acc) {
     if (!acc) return '—';
-    return `<a href="/account/${encodeURIComponent(acc)}" class="is-mono" title="${acc}">${shorten(acc)}</a>`;
+    return `<a href="/account/${encodeURIComponent(acc)}" class="is-mono" title="${escapeHtml(acc)}">${escapeHtml(shorten(acc))}</a>`;
 }
 
 function offerAsset(asset) {
@@ -98,14 +98,14 @@ function renderOfferSummary(offer, t) {
     if (sellerEl) sellerEl.innerHTML = accountLink(offer.seller);
     if (remainingEl) {
         remainingEl.innerHTML = t('remaining-sell-amount', '{amount} {selling} left to sell')
-            .replace('{amount}', `<span>${amount}</span>`)
+            .replace('{amount}', `<span>${escapeHtml(amount)}</span>`)
             .replace('{selling}', sellingAsset);
     }
     if (priceEl) {
         priceEl.innerHTML = t('price-in-buying', '{price} {buying} per 1 {selling}')
-            .replace('{price}', `<span>${price}</span>`)
+            .replace('{price}', `<span>${escapeHtml(price)}</span>`)
             .replace('{buying}', buyingAsset)
-            .replace('{selling}', sellingCode);
+            .replace('{selling}', escapeHtml(sellingCode));
     }
     if (updatedEl) updatedEl.textContent = updatedAt;
     if (ledgerEl) ledgerEl.textContent = offer.last_modified_ledger || '—';
@@ -153,16 +153,16 @@ function createTradeCard(trade, t) {
     box.innerHTML = `
         <div class="level is-mobile mb-1">
              <div class="level-left">
-                <span class="tag is-light is-info is-family-monospace mr-2">${shorten(trade.id)}</span>
-                <span class="is-size-7 has-text-grey">${dateStr}</span>
+                <span class="tag is-light is-info is-family-monospace mr-2">${escapeHtml(shorten(trade.id))}</span>
+                <span class="is-size-7 has-text-grey">${escapeHtml(dateStr)}</span>
              </div>
              <div class="level-right">
-                <span class="is-size-7">${priceLabel}: <span class="has-text-weight-semibold">${price}</span></span>
+                <span class="is-size-7">${priceLabel}: <span class="has-text-weight-semibold">${escapeHtml(price)}</span></span>
              </div>
         </div>
         <div class="columns is-mobile is-vcentered">
             <div class="column is-5 has-text-right">
-                <div class="has-text-weight-bold">${baseAmount}</div>
+                <div class="has-text-weight-bold">${escapeHtml(baseAmount)}</div>
                 <div class="is-size-7">${baseAsset}</div>
             </div>
             <div class="column is-2 has-text-centered">
@@ -172,24 +172,25 @@ function createTradeCard(trade, t) {
                 </span>
             </div>
             <div class="column is-5">
-                <div class="has-text-weight-bold">${counterAmount}</div>
+                <div class="has-text-weight-bold">${escapeHtml(counterAmount)}</div>
                 <div class="is-size-7">${counterAsset}</div>
             </div>
         </div>
         <div class="is-size-7 mt-1">
              <span class="has-text-grey">${counterpartyLabel}:</span>
-             <a href="/account/${trade.counter_account}" class="is-mono">${shorten(trade.counter_account)}</a>
+             <a href="/account/${encodeURIComponent(trade.counter_account)}" class="is-mono">${escapeHtml(shorten(trade.counter_account))}</a>
              <span class="has-text-grey mx-1">/</span>
-             <a href="/account/${trade.base_account}" class="is-mono">${shorten(trade.base_account)}</a>
+             <a href="/account/${encodeURIComponent(trade.base_account)}" class="is-mono">${escapeHtml(shorten(trade.base_account))}</a>
         </div>
     `;
 
     return box;
 }
 
-export async function init(params, i18n) {
+export async function init(params, i18n, context = {}) {
     const { t } = i18n;
     const [offerId] = params;
+    const isActive = () => !context.signal?.aborted;
 
     const offerEl = document.getElementById('offer-id');
     const filterErrorEl = document.getElementById('filter-error');
@@ -204,6 +205,7 @@ export async function init(params, i18n) {
 
     let trades = [];
     let nextCursor = null;
+    let isLoading = false;
 
     function setStatus(state) {
         if (!statusLabel) return;
@@ -247,7 +249,7 @@ export async function init(params, i18n) {
         url.searchParams.set('limit', limit);
         if (cursor) url.searchParams.set('cursor', cursor);
 
-        const res = await fetch(url.toString());
+        const res = await fetch(url.toString(), { signal: context.signal });
         if (!res.ok) {
             throw new Error(`Horizon error ${res.status}`);
         }
@@ -256,7 +258,7 @@ export async function init(params, i18n) {
     }
 
     async function fetchOffer(oid) {
-        const res = await fetch(`${horizonBase}/offers/${encodeURIComponent(oid)}`);
+        const res = await fetch(`${horizonBase}/offers/${encodeURIComponent(oid)}`, { signal: context.signal });
         if (!res.ok) {
             throw new Error(`Horizon error ${res.status}`);
         }
@@ -315,29 +317,37 @@ export async function init(params, i18n) {
         }
         if (filterErrorEl) filterErrorEl.classList.add('is-hidden');
 
+        if (isLoading || !isActive()) return;
+        isLoading = true;
+        if (loadMoreBtn) loadMoreBtn.disabled = true;
         showLoading(true);
         try {
             const batch = await fetchTrades(offerId, { limit: 200 });
+            if (!isActive()) return;
             trades = batch;
-            nextCursor = batch.length ? batch[batch.length - 1].paging_token : null;
+            nextCursor = batch.length < 200 ? null : batch[batch.length - 1].paging_token;
             applyAndRender();
-            if (loadMoreBtn) loadMoreBtn.disabled = !nextCursor;
         } catch (e) {
-            console.error(e);
-            showError('error-apply-filter', { detail: e.message || t('error-unknown') });
+            if (isActive()) showError('error-apply-filter', { detail: e.message || t('error-unknown') });
         } finally {
+            isLoading = false;
             showLoading(false);
+            if (loadMoreBtn) loadMoreBtn.disabled = !nextCursor;
         }
     };
 
     const loadInitial = async () => {
+        if (isLoading || !isActive()) return;
+        isLoading = true;
         clearError();
         showLoading(true);
+        if (loadMoreBtn) loadMoreBtn.disabled = true;
         try {
             const [offerResult, tradesResult] = await Promise.allSettled([
                 fetchOffer(offerId),
                 fetchTrades(offerId, { limit: 50 })
             ]);
+            if (!isActive()) return;
 
             if (offerResult.status === 'fulfilled') {
                 renderOfferSummary(offerResult.value, t);
@@ -345,47 +355,47 @@ export async function init(params, i18n) {
                 console.warn(offerResult.reason);
                 renderOfferSummary(null, t);
             }
-
-            if (tradesResult.status === 'rejected') {
-                throw tradesResult.reason;
-            }
+            if (tradesResult.status === 'rejected') throw tradesResult.reason;
 
             const batch = tradesResult.value;
             trades = batch;
-            nextCursor = batch.length ? batch[batch.length - 1].paging_token : null;
+            nextCursor = batch.length < 50 ? null : batch[batch.length - 1]?.paging_token || null;
             setStatus('ok');
             renderTrades(trades);
             if (loadMoreBtn) loadMoreBtn.disabled = !nextCursor;
         } catch (e) {
-            console.error(e);
-            showError('error-load-ops', { detail: e.message || t('error-unknown') });
+            if (isActive()) {
+                console.error(e);
+                showError('error-load-ops', { detail: e.message || t('error-unknown') });
+            }
         } finally {
+            isLoading = false;
             showLoading(false);
+            if (loadMoreBtn) loadMoreBtn.disabled = !nextCursor || !isActive();
         }
     };
 
     if (loadMoreBtn) {
         loadMoreBtn.addEventListener('click', async () => {
-            if (!nextCursor) {
-                loadMoreBtn.disabled = true;
-                return;
-            }
+            if (isLoading || !nextCursor || !isActive()) return;
+            isLoading = true;
+            loadMoreBtn.disabled = true;
             showLoading(true);
             try {
                 const batch = await fetchTrades(offerId, { cursor: nextCursor, limit: 50 });
-                if (!batch.length) {
-                    nextCursor = null;
-                    loadMoreBtn.disabled = true;
-                } else {
-                    trades = trades.concat(batch);
-                    nextCursor = batch[batch.length - 1].paging_token;
-                    applyAndRender();
-                }
+                if (!isActive()) return;
+                trades = trades.concat(batch);
+                nextCursor = batch.length < 50 ? null : batch[batch.length - 1]?.paging_token || null;
+                applyAndRender();
             } catch (e) {
-                console.error(e);
-                showError('error-load-more', { detail: e.message || t('error-unknown') });
+                if (isActive()) {
+                    console.error(e);
+                    showError('error-load-more', { detail: e.message || t('error-unknown') });
+                }
             } finally {
+                isLoading = false;
                 showLoading(false);
+                loadMoreBtn.disabled = !nextCursor || !isActive();
             }
         });
     }
@@ -396,6 +406,7 @@ export async function init(params, i18n) {
     const btnClear = document.getElementById('btn-clear-filter');
     if (btnClear) {
         btnClear.addEventListener('click', () => {
+            if (isLoading) return;
             document.getElementById('filter-amount').value = '';
             document.getElementById('filter-asset').value = '';
             applyAndRender();

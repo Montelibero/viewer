@@ -1,4 +1,4 @@
-import { shorten, strKeyToBytes, encodeAddress } from '../common.js';
+import { shorten, strKeyToBytes, encodeAddress, escapeHtml } from '../common.js';
 
 const rpcUrl = 'https://soroban-rpc.mainnet.stellar.gateway.fm/';
 
@@ -135,8 +135,8 @@ export async function init(params, i18n) {
 
     function formatSCVal(val) {
         if (!val) return 'null';
-        if (val.string !== undefined) return `"${val.string}"`;
-        if (val.symbol !== undefined) return val.symbol;
+        if (val.string !== undefined) return `"${escapeHtml(val.string)}"`;
+        if (val.symbol !== undefined) return escapeHtml(val.symbol);
         if (val.u32 !== undefined) return val.u32;
         if (val.i32 !== undefined) return val.i32;
         if (val.u64 !== undefined) return val.u64;
@@ -154,7 +154,10 @@ export async function init(params, i18n) {
             return `bytes[${val.bytes.length/2}]`;
         }
         if (val.address !== undefined) {
-             return `<a href="/account/${val.address}">${shorten(val.address)}</a>`;
+             if (/^G[A-Z2-7]{55}$/.test(val.address)) {
+                 return `<a href="/account/${encodeURIComponent(val.address)}">${escapeHtml(shorten(val.address))}</a>`;
+             }
+             return escapeHtml(val.address);
         }
         if (val.vec !== undefined) {
             return '[' + val.vec.map(formatSCVal).join(', ') + ']';
@@ -162,24 +165,24 @@ export async function init(params, i18n) {
         if (val.map !== undefined) {
             return '{ ' + val.map.map(e => `${formatSCVal(e.key)}: ${formatSCVal(e.val)}`).join(', ') + ' }';
         }
-        return JSON.stringify(val);
+        return escapeHtml(JSON.stringify(val));
     }
 
     function renderContractData(data, ledgerSeq) {
-        let html = `<div class="content"><p><strong>Last Modified Ledger:</strong> ${ledgerSeq}</p>`;
+        let html = `<div class="content"><p><strong>Last Modified Ledger:</strong> ${escapeHtml(ledgerSeq)}</p>`;
 
         const contractData = data?.contract_data;
         const contractInstance = contractData?.val?.contract_instance;
         const storage = contractInstance?.storage;
 
         if (contractInstance) {
-            html += `<p><strong>Contract Type:</strong> ${contractInstance.executable}</p>`;
+            html += `<p><strong>Contract Type:</strong> ${escapeHtml(typeof contractInstance.executable === 'string' ? contractInstance.executable : JSON.stringify(contractInstance.executable))}</p>`;
         }
 
         if (Array.isArray(storage)) {
-            let metadata = {};
+            let metadata = Object.create(null);
             let admin = '';
-            let assetInfo = {};
+            let assetInfo = Object.create(null);
 
             storage.forEach(entry => {
                 // METADATA
@@ -209,12 +212,22 @@ export async function init(params, i18n) {
                 }
             });
 
-            if (metadata.name) html += `<p><strong>Name:</strong> ${metadata.name}</p>`;
-            if (metadata.symbol) html += `<p><strong>Symbol:</strong> ${metadata.symbol}</p>`;
-            if (metadata.decimal !== undefined) html += `<p><strong>Decimals:</strong> ${metadata.decimal}</p>`;
-            if (admin) html += `<p><strong>Admin:</strong> <a href="/account/${admin}">${shorten(admin)}</a></p>`;
+            if (metadata.name) html += `<p><strong>Name:</strong> ${escapeHtml(metadata.name)}</p>`;
+            if (metadata.symbol) html += `<p><strong>Symbol:</strong> ${escapeHtml(metadata.symbol)}</p>`;
+            if (metadata.decimal !== undefined) html += `<p><strong>Decimals:</strong> ${escapeHtml(metadata.decimal)}</p>`;
+            if (admin) {
+                const adminHtml = /^G[A-Z2-7]{55}$/.test(admin)
+                    ? `<a href="/account/${encodeURIComponent(admin)}">${escapeHtml(shorten(admin))}</a>`
+                    : escapeHtml(admin);
+                html += `<p><strong>Admin:</strong> ${adminHtml}</p>`;
+            }
             if (assetInfo.asset_code && assetInfo.issuer) {
-                html += `<p><strong>Wrapped Asset:</strong> <a href="/asset/${encodeURIComponent(`${assetInfo.asset_code}-${assetInfo.issuer}`)}">${assetInfo.asset_code}</a> by <a href="/account/${assetInfo.issuer}">${shorten(assetInfo.issuer)}</a></p>`;
+                const assetCode = escapeHtml(assetInfo.asset_code);
+                const assetLink = `<a href="/asset/${encodeURIComponent(`${assetInfo.asset_code}-${assetInfo.issuer}`)}">${assetCode}</a>`;
+                const issuerHtml = /^G[A-Z2-7]{55}$/.test(assetInfo.issuer)
+                    ? `<a href="/account/${encodeURIComponent(assetInfo.issuer)}">${escapeHtml(shorten(assetInfo.issuer))}</a>`
+                    : escapeHtml(assetInfo.issuer);
+                html += `<p><strong>Wrapped Asset:</strong> ${assetLink} by ${issuerHtml}</p>`;
             }
 
             // Instance Storage Table
@@ -230,7 +243,7 @@ export async function init(params, i18n) {
         }
 
         html += `<h4 class="title is-6 mt-5">Raw XDR JSON:</h4>`;
-        html += `<pre class="is-size-7">${JSON.stringify(data, null, 2)}</pre></div>`;
+        html += `<pre class="is-size-7">${escapeHtml(JSON.stringify(data, null, 2))}</pre></div>`;
         
         container.innerHTML = html;
     }

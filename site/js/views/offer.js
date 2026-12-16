@@ -1,11 +1,11 @@
-import { shorten, getHorizonURL, setPageTitle } from '../common.js';
+import { shorten, getHorizonURL, setPageTitle, escapeHtml } from '../common.js';
 
 const horizonBase = getHorizonURL();
 
 function accountLink(acc, { short = true } = {}) {
     if (!acc) return '—';
     const label = short ? shorten(acc) : acc;
-    return `<a class="is-mono" href="/account/${encodeURIComponent(acc)}" title="${acc}">${label}</a>`;
+    return `<a class="is-mono" href="/account/${encodeURIComponent(acc)}" title="${escapeHtml(acc)}">${escapeHtml(label)}</a>`;
 }
 
 function assetLabel(asset) {
@@ -15,7 +15,7 @@ function assetLabel(asset) {
     const issuer = asset.asset_issuer || '';
     const display = `${code} · ${issuer ? shorten(issuer) : '—'}`;
     const href = issuer ? `/asset/${encodeURIComponent(`${code}-${issuer}`)}` : null;
-    return href ? `<a href="${href}">${display}</a>` : display;
+    return href ? `<a href="${href}">${escapeHtml(display)}</a>` : escapeHtml(display);
 }
 
 export async function init(params, i18n) {
@@ -108,8 +108,8 @@ export async function init(params, i18n) {
                 detailsEl.innerHTML = `
                     <div>${t('selling-label')}: ${assetLabel(data.selling)}</div>
                     <div>${t('buying-label')}: ${assetLabel(data.buying)}</div>
-                    <div>${t('amount-label')}: <span class="has-text-weight-semibold">${amount}</span></div>
-                    <div>${t('price-label')}: ${price}</div>
+                    <div>${t('amount-label')}: <span class="has-text-weight-semibold">${escapeHtml(amount)}</span></div>
+                    <div>${t('price-label')}: ${escapeHtml(price)}</div>
                 `;
             }
 

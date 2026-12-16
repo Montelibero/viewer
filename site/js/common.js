@@ -60,6 +60,17 @@ export function shorten(value) {
   return str.slice(0, 4) + '…' + str.slice(-4);
 }
 
+// Escapes untrusted values for HTML text and quoted attribute contexts.
+export function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (char) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  })[char]);
+}
+
 export function isLocalLike() {
   return window.location.protocol === 'file:' || location.hostname === 'localhost';
 }

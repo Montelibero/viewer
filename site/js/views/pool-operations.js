@@ -79,9 +79,10 @@ function parseTypeTokens(raw) {
     return raw.trim().split(/\s+/).filter(Boolean);
 }
 
-export async function init(params, i18n) {
+export async function init(params, i18n, context = {}) {
     const { t } = i18n;
     const [poolId] = params;
+    const isActive = () => !context.signal?.aborted;
 
     const poolEl = document.getElementById('pool-id');
     const filterErrorEl = document.getElementById('filter-error');
@@ -96,6 +97,7 @@ export async function init(params, i18n) {
 
     let operations = [];
     let nextCursor = null;
+    let isLoading = false;
 
     function setStatus(state) {
         if (!statusLabel) return;
@@ -141,7 +143,7 @@ export async function init(params, i18n) {
         url.searchParams.set('join', 'transactions');
         if (cursor) url.searchParams.set('cursor', cursor);
 
-        const res = await fetch(url.toString());
+        const res = await fetch(url.toString(), { signal: context.signal });
         if (!res.ok) {
             throw new Error(`Horizon error ${res.status}`);
         }
@@ -206,61 +208,78 @@ export async function init(params, i18n) {
         }
         if (filterErrorEl) filterErrorEl.classList.add('is-hidden');
 
+        if (isLoading || !isActive()) return;
+        isLoading = true;
+        if (loadMoreBtn) loadMoreBtn.disabled = true;
         showLoading(true);
         try {
             const batch = await fetchOperations(poolId, { limit: 200 });
+            if (!isActive()) return;
             operations = batch;
-            nextCursor = batch.length ? batch[batch.length - 1].paging_token : null;
+            nextCursor = batch.length < 200 ? null : batch[batch.length - 1].paging_token;
             applyAndRender();
-            if (loadMoreBtn) loadMoreBtn.disabled = !nextCursor;
         } catch (e) {
-            console.error(e);
-            showError('error-apply-filter', { detail: e.message || t('error-unknown') });
+            if (isActive()) {
+                console.error(e);
+                showError('error-apply-filter', { detail: e.message || t('error-unknown') });
+            }
         } finally {
+            isLoading = false;
             showLoading(false);
+            if (loadMoreBtn) loadMoreBtn.disabled = !nextCursor || !isActive();
         }
     };
 
     const loadInitial = async () => {
+        if (isLoading || !isActive()) return;
+        isLoading = true;
+        if (loadMoreBtn) loadMoreBtn.disabled = true;
         clearError();
         showLoading(true);
         try {
             const batch = await fetchOperations(poolId, { limit: 50 });
+            if (!isActive()) return;
             operations = batch;
-            nextCursor = batch.length ? batch[batch.length - 1].paging_token : null;
+            nextCursor = batch.length < 50 ? null : batch[batch.length - 1].paging_token;
             setStatus('ok');
             renderOperations(operations);
-            if (loadMoreBtn) loadMoreBtn.disabled = !nextCursor;
         } catch (e) {
-            console.error(e);
-            showError('error-load-ops', { detail: e.message || t('error-unknown') });
+            if (isActive()) {
+                console.error(e);
+                showError('error-load-ops', { detail: e.message || t('error-unknown') });
+            }
         } finally {
+            isLoading = false;
             showLoading(false);
+            if (loadMoreBtn) loadMoreBtn.disabled = !nextCursor || !isActive();
         }
     };
 
     if (loadMoreBtn) {
         loadMoreBtn.addEventListener('click', async () => {
+            if (isLoading) return;
             if (!nextCursor) {
                 loadMoreBtn.disabled = true;
                 return;
             }
+            isLoading = true;
+            loadMoreBtn.disabled = true;
             showLoading(true);
             try {
                 const batch = await fetchOperations(poolId, { cursor: nextCursor, limit: 50 });
-                if (!batch.length) {
-                    nextCursor = null;
-                    loadMoreBtn.disabled = true;
-                } else {
-                    operations = operations.concat(batch);
-                    nextCursor = batch[batch.length - 1].paging_token;
-                    applyAndRender();
-                }
+                if (!isActive()) return;
+                operations = operations.concat(batch);
+                nextCursor = batch.length < 50 ? null : batch[batch.length - 1].paging_token;
+                applyAndRender();
             } catch (e) {
-                console.error(e);
-                showError('error-load-more', { detail: e.message || t('error-unknown') });
+                if (isActive()) {
+                    console.error(e);
+                    showError('error-load-more', { detail: e.message || t('error-unknown') });
+                }
             } finally {
+                isLoading = false;
                 showLoading(false);
+                loadMoreBtn.disabled = !nextCursor || !isActive();
             }
         });
     }
@@ -271,6 +290,7 @@ export async function init(params, i18n) {
     const btnClear = document.getElementById('btn-clear-filter');
     if (btnClear) {
         btnClear.addEventListener('click', () => {
+            if (isLoading) return;
             document.getElementById('filter-amount').value = '';
             document.getElementById('filter-asset').value = '';
             document.getElementById('filter-type').value = '';

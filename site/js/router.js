@@ -21,80 +21,96 @@ const routes = [
   { pattern: /^\/asset\/([^/]+)\/orderbook$/, view: 'asset-orderbook' },
   { pattern: /^\/asset\/(.+)$/, view: 'asset' },
   { pattern: /^\/account\/([^/]+)\/offers$/, view: 'account-offers' },
-  { pattern: /^\/account\/([^/]+)\/(2025)$/, view: 'account-year-stats' }
+  { pattern: /^\/account\/([^/]+)\/(20\d{2})$/, view: 'account-year-stats', mixins: ['operation-types'] }
 ];
 
 let currentView = null;
+let navigationId = 0;
+let navigationController = null;
 
-async function loadView(route, params) {
+async function loadView(route, params, id, signal) {
     const viewName = route.view;
     const mixins = route.mixins || [];
     const app = document.getElementById('app');
+    const isCurrent = () => id === navigationId && !signal.aborted;
 
-    // Cleanup previous view
     if (currentView && typeof currentView.cleanup === 'function') {
-        currentView.cleanup();
+        try {
+            currentView.cleanup();
+        } catch (error) {
+            console.error('View cleanup failed', error);
+        }
     }
     currentView = null;
-
-    // Reset Title
     setPageTitle();
 
-    // Show loading or just clear
     app.innerHTML = '<div class="section"><progress class="progress is-small is-primary" max="100">Loading</progress></div>';
 
     try {
-        // Load Template
-        // Use import.meta.url to resolve the path relative to THIS file (router.js),
-        // preserving the version prefix (e.g. /v15/js/router.js -> /v15/pages/view.html).
         const tplUrl = new URL(`../pages/${viewName}.html`, import.meta.url).href;
-        const tplRes = await fetch(tplUrl);
+        const tplRes = await fetch(tplUrl, { signal });
+        if (!isCurrent()) return;
         if (!tplRes.ok) throw new Error(`Template ${viewName} not found`);
         const html = await tplRes.text();
+        if (!isCurrent()) return;
         app.innerHTML = html;
 
-        // Load Script
-        // Relative import works automatically with the versioned base
         const module = await import(`./views/${viewName}.js`);
+        if (!isCurrent()) return;
         if (module && typeof module.init === 'function') {
             currentView = module;
-            // Get i18n instance from window or re-init
-            // Ideally pass a localized helper
             const baseName = viewName === 'home' ? 'index' : viewName;
             const i18n = await initI18n({ baseName, mixins });
-            await module.init(params, i18n);
+            if (!isCurrent()) return;
+            await module.init(params, i18n, { signal, navigationId: id });
         }
     } catch (err) {
+        if (!isCurrent()) return;
         console.error(err);
-        app.innerHTML = `<div class="notification is-danger">Error loading page: ${err.message}</div>`;
+        const notification = document.createElement('div');
+        notification.className = 'notification is-danger';
+        notification.textContent = `Error loading page: ${err.message}`;
+        app.replaceChildren(notification);
     }
 }
 
 export async function router() {
+    const id = ++navigationId;
+    if (navigationController) navigationController.abort();
+    navigationController = new AbortController();
+    const { signal } = navigationController;
     const path = window.location.pathname;
 
     for (const route of routes) {
         const match = path.match(route.pattern);
         if (match) {
-            const params = match.slice(1);
-            await loadView(route, params);
+            await loadView(route, match.slice(1), id, signal);
             return;
         }
     }
 
-    // 404
-    await loadView({ view: '404' });
+    await loadView({ view: '404' }, [], id, signal);
 }
 
 window.addEventListener('popstate', router);
 document.addEventListener('DOMContentLoaded', () => {
     document.body.addEventListener('click', e => {
-        const link = e.target.closest('a');
-        if (link && link.origin === window.location.origin) {
-            e.preventDefault();
-            history.pushState(null, '', link.href);
-            router();
-        }
+        if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        if (!(e.target instanceof Element)) return;
+        const link = e.target.closest('a[href]');
+        if (!link || link.hasAttribute('download') || link.dataset.noRouter !== undefined) return;
+        if (link.target && link.target.toLowerCase() !== '_self') return;
+        if (link.protocol !== 'http:' && link.protocol !== 'https:') return;
+        if (link.origin !== window.location.origin) return;
+
+        const url = new URL(link.href);
+        if (url.pathname === window.location.pathname
+            && url.search === window.location.search
+            && url.hash) return;
+
+        e.preventDefault();
+        history.pushState(null, '', url.href);
+        router();
     });
     router();
 });

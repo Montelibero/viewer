@@ -49,3 +49,4 @@ clean-docker:
 test:
     node scripts/validate-json.js
     node scripts/check-imports.js
+    node --test tests/*.test.mjs

@@ -1,4 +1,4 @@
-import { shorten, getHorizonURL, decodeTextValue, encodeAddress, encodeContract, bytesToHex, hexToBytes } from './common.js';
+import { shorten, getHorizonURL, decodeTextValue, encodeAddress, encodeContract, bytesToHex, hexToBytes, escapeHtml } from './common.js';
 
 // ---- Minimal synchronous ScVal decoder (covers types used in Soroban
 // invoke_host_function parameters: bool, void, u32/i32, u64/i64, u128/i128,
@@ -98,10 +98,6 @@ function readScVal(r) {
   }
 }
 
-function escapeHtml(s) {
-  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-
 export function formatScValInline(v, depth = 0) {
   if (!v) return '—';
   switch (v.type) {
@@ -127,9 +123,9 @@ export function formatScValInline(v, depth = 0) {
     case 'address': {
       const g = v.subtype === 'account' ? (v.strkey || encodeAddress(v.bytes)) : null;
       const c = v.subtype === 'contract' ? (v.strkey || encodeContract(v.bytes)) : null;
-      if (g) return `<a class="is-mono" href="/account/${g}">${shorten(g)}</a>`;
-      if (c) return `<a class="is-mono" href="/contract/${c}">${shorten(c)}</a>`;
-      return '—';
+      if (g && /^G[A-Z2-7]{55}$/.test(g)) return `<a class="is-mono" href="/account/${g}">${shorten(g)}</a>`;
+      if (c && /^C[A-Z2-7]{55}$/.test(c)) return `<a class="is-mono" href="/contract/${c}">${shorten(c)}</a>`;
+      return escapeHtml(g || c || '—');
     }
     case 'vec': {
       if (v.value === null) return '[]';
@@ -145,7 +141,7 @@ export function formatScValInline(v, depth = 0) {
     }
     case 'ledger_key_contract_instance': return '[Instance]';
     case 'error': return `<span class="has-text-danger">err</span>`;
-    case 'unknown': return `<span class="has-text-grey">?${v.code}</span>`;
+    case 'unknown': return `<span class="has-text-grey">?${escapeHtml(v.code)}</span>`;
     default: return '—';
   }
 }
@@ -156,7 +152,7 @@ export function accountLink(acc) {
 
 export function renderAccount(acc, { short = true } = {}) {
   if (!acc) return '—';
-  const label = short ? shorten(acc) : acc;
+  const label = escapeHtml(short ? shorten(acc) : acc);
   const href = accountLink(acc);
   return href ? `<a class="is-mono" href="${href}">${label}</a>` : label;
 }
@@ -247,7 +243,7 @@ function renderClaimants(list) {
     const li = document.createElement('li');
     const dest = c.destination || c?.v0?.destination;
     const predicate = c.predicate || c?.v0?.predicate;
-    li.innerHTML = `<strong>#${idx + 1}</strong>: ${renderAccount(dest)} · <code>${JSON.stringify(predicate)}</code>`;
+    li.innerHTML = `<strong>#${idx + 1}</strong>: ${renderAccount(dest)} · <code>${escapeHtml(JSON.stringify(predicate))}</code>`;
     ul.appendChild(li);
   });
   return ul.outerHTML;
@@ -258,19 +254,19 @@ export function renderAsset(asset) {
   if (asset === 'native' || asset === 'XLM' || asset.native) return 'XLM';
 
   if (asset.asset_code) {
-    const label = assetLabel(asset.asset_code, asset.asset_issuer);
+    const label = escapeHtml(assetLabel(asset.asset_code, asset.asset_issuer));
     const href = assetLink(asset.asset_code, asset.asset_issuer);
     return href ? `<a href="${href}">${label}</a>` : label;
   }
 
   const credit = asset.credit_alphanum4 || asset.credit_alphanum12;
   if (credit) {
-    const label = `${credit.asset_code} · ${shorten(credit.issuer)}`;
+    const label = escapeHtml(`${credit.asset_code} · ${shorten(credit.issuer)}`);
     const href = assetLink(credit.asset_code, credit.issuer);
     return href ? `<a href="${href}">${label}</a>` : label;
   }
 
-  return typeof asset === 'string' ? asset : JSON.stringify(asset);
+  return escapeHtml(typeof asset === 'string' ? asset : JSON.stringify(asset));
 }
 
 function getOfferId(op, xdrInner) {
@@ -310,7 +306,7 @@ function getOfferId(op, xdrInner) {
 }
 
 function renderStatusTag(success, t) {
-  const T = (k, f) => t ? t(k) : f;
+  const T = (k, f) => escapeHtml(t ? t(k) : f);
   if (success === true) {
     return `<span class="tag is-success is-light is-pulled-right">${T('status-success', 'Success')}</span>`;
   }
@@ -722,7 +718,7 @@ function renderInvokeHostFunction(container, c, T, contextSource = null) {
   const swapSummary = summarizeAquariusSwap(call, balanceChanges, subject);
 
   const renderSummaryItems = items => items
-    .map(item => `${formatAmount(item.amount)} ${renderAsset(item.asset)}`)
+    .map(item => `${escapeHtml(formatAmount(item.amount))} ${renderAsset(item.asset)}`)
     .join(', ');
 
   if (balanceSummary.spent.length || balanceSummary.received.length) {
@@ -760,23 +756,23 @@ function renderInvokeHostFunction(container, c, T, contextSource = null) {
     const route = document.createElement('p');
     route.className = 'is-flex is-flex-wrap-wrap is-align-items-center';
     route.innerHTML = swapSummary.route
-      .map(item => `<span class="tag is-light my-1">${formatAmount(item.amount)} ${renderAsset(item.asset)}</span>`)
+      .map(item => `<span class="tag is-light my-1">${escapeHtml(formatAmount(item.amount))} ${renderAsset(item.asset)}</span>`)
       .join('<span class="mx-1">→</span>');
     swap.appendChild(route);
 
     if (swapSummary.minOut) {
       const minOut = document.createElement('p');
-      minOut.innerHTML = `<strong>${T('op-min-received', 'Minimum received')}:</strong> ${formatAmount(swapSummary.minOut)} ${renderAsset(swapSummary.route.at(-1).asset)}`;
+      minOut.innerHTML = `<strong>${T('op-min-received', 'Minimum received')}:</strong> ${escapeHtml(formatAmount(swapSummary.minOut))} ${renderAsset(swapSummary.route.at(-1).asset)}`;
       swap.appendChild(minOut);
     }
     if (swapSummary.maxIn) {
       const maxIn = document.createElement('p');
-      maxIn.innerHTML = `<strong>${T('op-max-spent', 'Maximum spent')}:</strong> ${formatAmount(swapSummary.maxIn)} ${renderAsset(swapSummary.route[0].asset)}`;
+      maxIn.innerHTML = `<strong>${T('op-max-spent', 'Maximum spent')}:</strong> ${escapeHtml(formatAmount(swapSummary.maxIn))} ${renderAsset(swapSummary.route[0].asset)}`;
       swap.appendChild(maxIn);
     }
     if (swapSummary.providerFee) {
       const providerFee = document.createElement('p');
-      providerFee.innerHTML = `<strong>${T('op-provider-fee', 'Provider fee')}:</strong> ${formatAmount(swapSummary.providerFee)} ${renderAsset(swapSummary.route.at(-1).asset)}`;
+      providerFee.innerHTML = `<strong>${T('op-provider-fee', 'Provider fee')}:</strong> ${escapeHtml(formatAmount(swapSummary.providerFee))} ${renderAsset(swapSummary.route.at(-1).asset)}`;
       swap.appendChild(providerFee);
     }
 
@@ -793,7 +789,7 @@ function renderInvokeHostFunction(container, c, T, contextSource = null) {
 
     balanceChanges.forEach(ch => {
       const p = document.createElement('p');
-      const amount = formatAmount(ch.amount);
+      const amount = escapeHtml(formatAmount(ch.amount));
       const asset = renderAsset(balanceChangeAsset(ch));
       const from = ch.from ? renderAccountOrContract(ch.from) : '—';
       const to = ch.to ? renderAccountOrContract(ch.to) : '—';
@@ -820,8 +816,8 @@ function renderInvokeHostFunction(container, c, T, contextSource = null) {
 
 function renderAccountOrContract(addr) {
   if (!addr) return '—';
-  if (typeof addr === 'string' && addr.length === 56 && addr[0] === 'C') {
-    return `<a class="is-mono" href="/contract/${addr}">${shorten(addr)}</a>`;
+  if (typeof addr === 'string' && /^C[A-Z2-7]{55}$/.test(addr)) {
+    return `<a class="is-mono" href="/contract/${encodeURIComponent(addr)}">${escapeHtml(shorten(addr))}</a>`;
   }
   return renderAccount(addr);
 }
@@ -990,7 +986,7 @@ export function renderOperationDetails(rawOp, t, opts = {}) {
 
   const addLine = (label, value) => {
     const p = document.createElement('p');
-    p.innerHTML = `<strong>${label}:</strong> ${value}`;
+    p.innerHTML = `<strong>${escapeHtml(label)}:</strong> ${value}`;
     container.appendChild(p);
   };
 
@@ -998,35 +994,35 @@ export function renderOperationDetails(rawOp, t, opts = {}) {
 
   switch (c.type) {
     case 'payment':
-      addLine(T('op-amount', 'Amount'), `${c.amount ?? '—'} ${renderAsset(c.asset)}`);
+      addLine(T('op-amount', 'Amount'), `${escapeHtml(c.amount ?? '—')} ${renderAsset(c.asset)}`);
       addLine(T('op-dest', 'Destination'), renderAccount(c.destination));
       break;
     case 'path_payment_strict_receive':
       addLine(T('op-dest', 'Destination'), renderAccount(c.destination));
-      addLine(T('op-receives', 'Receives'), `${c.destAmount ?? '—'} ${renderAsset(c.destAsset)}`);
-      addLine(T('op-spend-max', 'Send max'), `${c.sendMax ?? '—'} ${renderAsset(c.sendAsset)}`);
+      addLine(T('op-receives', 'Receives'), `${escapeHtml(c.destAmount ?? '—')} ${renderAsset(c.destAsset)}`);
+      addLine(T('op-spend-max', 'Send max'), `${escapeHtml(c.sendMax ?? '—')} ${renderAsset(c.sendAsset)}`);
       break;
     case 'path_payment_strict_send':
       addLine(T('op-dest', 'Destination'), renderAccount(c.destination));
-      addLine(T('op-sending', 'Sending'), `${c.sendAmount ?? '—'} ${renderAsset(c.sendAsset)}`);
-      addLine(T('op-expect-min', 'Expect min'), `${c.destMin ?? '—'} ${renderAsset(c.destAsset)}`);
+      addLine(T('op-sending', 'Sending'), `${escapeHtml(c.sendAmount ?? '—')} ${renderAsset(c.sendAsset)}`);
+      addLine(T('op-expect-min', 'Expect min'), `${escapeHtml(c.destMin ?? '—')} ${renderAsset(c.destAsset)}`);
       break;
     case 'create_account':
-      addLine(T('op-start-balance', 'Starting balance'), `${c.startingBalance ?? '—'} XLM`);
+      addLine(T('op-start-balance', 'Starting balance'), `${escapeHtml(c.startingBalance ?? '—')} XLM`);
       addLine(T('op-new-acc', 'New account'), renderAccount(c.newAccount));
       break;
     case 'manage_sell_offer':
     case 'manage_buy_offer':
     case 'create_passive_sell_offer':
-      addLine(T('op-selling', 'Selling'), `${c.amount ?? '—'} ${renderAsset(c.selling)}`);
+      addLine(T('op-selling', 'Selling'), `${escapeHtml(c.amount ?? '—')} ${renderAsset(c.selling)}`);
       addLine(T('op-buying', 'Buying'), renderAsset(c.buying));
-      addLine(T('op-price', 'Price'), c.price ?? '—');
+      addLine(T('op-price', 'Price'), escapeHtml(c.price ?? '—'));
       if (c.offerId) {
-        addLine(T('op-offer-id', 'Offer ID'), `<a href="/offer/${c.offerId}">${c.offerId}</a>`);
+        addLine(T('op-offer-id', 'Offer ID'), `<a href="/offer/${encodeURIComponent(c.offerId)}">${escapeHtml(c.offerId)}</a>`);
       }
       break;
     case 'set_options': {
-      addLine(T('op-domain', 'Domain'), c.homeDomain || '—');
+      addLine(T('op-domain', 'Domain'), escapeHtml(c.homeDomain || '—'));
       addLine(T('op-inflation-dest', 'Inflation dest'),
         c.inflationDest ? renderAccount(c.inflationDest, { short: false }) : '—');
       addLine(T('op-thresholds', 'Thresholds'),
@@ -1044,7 +1040,7 @@ export function renderOperationDetails(rawOp, t, opts = {}) {
     }
     case 'change_trust':
       if (c.isPool) {
-        const label = c.poolId ? `<a href="/pool/${c.poolId}">${shorten(c.poolId)}</a>` : '—';
+        const label = c.poolId ? `<a href="/pool/${encodeURIComponent(c.poolId)}">${escapeHtml(shorten(c.poolId))}</a>` : '—';
         addLine(T('op-trust-pool', 'Trust Liquidity Pool'), label);
         addLine(T('op-limit', 'Limit'), c.limit || '—');
       } else {
@@ -1064,7 +1060,7 @@ export function renderOperationDetails(rawOp, t, opts = {}) {
       addLine(T('op-inflation', 'Run inflation'), '');
       break;
     case 'manage_data':
-      addLine(T('op-data-name', 'Name'), c.name || '—');
+      addLine(T('op-data-name', 'Name'), escapeHtml(c.name || '—'));
       if (c.valueDeleted) {
         addLine(T('op-data-val-raw', 'Value (raw)'), `<span class="tag is-warning is-light">${T('op-data-deleted', 'Deleted')}</span>`);
       } else {
@@ -1077,7 +1073,7 @@ export function renderOperationDetails(rawOp, t, opts = {}) {
       addLine(T('op-bump-seq', 'Bump to'), c.bumpTo || '—');
       break;
     case 'create_claimable_balance':
-      addLine(T('op-amount', 'Amount'), `${c.amount ?? '—'} ${renderAsset(c.asset)}`);
+      addLine(T('op-amount', 'Amount'), `${escapeHtml(c.amount ?? '—')} ${renderAsset(c.asset)}`);
       addLine(T('op-claimants', 'Claimants'), renderClaimants(c.claimants));
       break;
     case 'claim_claimable_balance':
@@ -1093,21 +1089,21 @@ export function renderOperationDetails(rawOp, t, opts = {}) {
       break;
     case 'revoke_sponsorship': {
       let desc = '';
-      if (c.target && c.dataName) desc = `Data: ${renderAccount(c.target)} / ${c.dataName}`;
-      else if (c.target && c.signerKey) desc = `Signer: ${renderAccount(c.target)} / ${c.signerKey}`;
+      if (c.target && c.dataName) desc = `Data: ${renderAccount(c.target)} / ${escapeHtml(c.dataName)}`;
+      else if (c.target && c.signerKey) desc = `Signer: ${renderAccount(c.target)} / ${escapeHtml(c.signerKey)}`;
       else if (c.target && c.trustlineAsset) {
-        const assetStr = typeof c.trustlineAsset === 'object' ? renderAsset(c.trustlineAsset) : c.trustlineAsset;
+        const assetStr = typeof c.trustlineAsset === 'object' ? renderAsset(c.trustlineAsset) : escapeHtml(c.trustlineAsset);
         desc = `Trustline: ${renderAccount(c.target)} / ${assetStr}`;
       } else if (c.target) desc = renderAccount(c.target, { short: false });
-      if (c.offerId) desc = `Offer ${c.offerId}`;
-      if (c.claimableBalanceId) desc = `Claimable balance ${c.claimableBalanceId}`;
-      if (c.liquidityPoolId) desc = `Liquidity pool ${c.liquidityPoolId}`;
+      if (c.offerId) desc = `Offer ${escapeHtml(c.offerId)}`;
+      if (c.claimableBalanceId) desc = `Claimable balance ${escapeHtml(c.claimableBalanceId)}`;
+      if (c.liquidityPoolId) desc = `Liquidity pool ${escapeHtml(c.liquidityPoolId)}`;
       addLine(T('op-sponsor-revoke', 'Revoke sponsorship'), desc || '—');
       break;
     }
     case 'clawback':
       addLine(T('op-clawback-from', 'Clawback from'), renderAccount(c.from));
-      addLine(T('op-amount', 'Amount'), `${c.amount ?? '—'} ${renderAsset(c.asset)}`);
+      addLine(T('op-amount', 'Amount'), `${escapeHtml(c.amount ?? '—')} ${renderAsset(c.asset)}`);
       break;
     case 'set_trust_line_flags':
       addLine(T('op-trustor', 'Trustor'), renderAccount(c.trustor));
@@ -1116,7 +1112,7 @@ export function renderOperationDetails(rawOp, t, opts = {}) {
         `set: ${c.setFlags ?? '—'}, clear: ${c.clearFlags ?? '—'}, auth: ${c.authorize ?? '—'}, maintain: ${c.authorizeMaintain ?? '—'}, clawback: ${c.clawbackEnabled ?? '—'}`);
       break;
     case 'liquidity_pool_deposit':
-      addLine(T('op-pool', 'Pool'), c.poolId || '—');
+      addLine(T('op-pool', 'Pool'), escapeHtml(c.poolId || '—'));
       addLine(T('op-max-res-a', 'Max res A'), c.maxA || '—');
       addLine(T('op-max-res-b', 'Max res B'), c.maxB || '—');
       addLine(T('op-min-price', 'Min price'), c.minPrice);
@@ -1126,7 +1122,7 @@ export function renderOperationDetails(rawOp, t, opts = {}) {
       if (c.sharesReceived) addLine(T('op-shares-received', 'Shares received'), c.sharesReceived);
       break;
     case 'liquidity_pool_withdraw':
-      addLine(T('op-pool', 'Pool'), c.poolId || '—');
+      addLine(T('op-pool', 'Pool'), escapeHtml(c.poolId || '—'));
       addLine(T('op-shares-burn', 'Burn shares'), c.shares);
       addLine(T('op-min-res-a', 'Min res A'), c.minA);
       addLine(T('op-min-res-b', 'Min res B'), c.minB);
@@ -1172,8 +1168,8 @@ export function renderOperationComponent(rawOp, t, opts = {}) {
   const header = document.createElement('p');
   let headerHTML = '';
   if (index !== null) headerHTML += `<strong>#${index + 1}</strong> · `;
-  headerHTML += `<strong>${typeLabel}</strong>`;
-  if (c.createdAt) headerHTML += ` · ${c.createdAt}`;
+  headerHTML += `<strong>${escapeHtml(typeLabel)}</strong>`;
+  if (c.createdAt) headerHTML += ` · ${escapeHtml(c.createdAt)}`;
   headerHTML += statusTag;
   header.innerHTML = headerHTML;
   box.appendChild(header);
@@ -1186,7 +1182,7 @@ export function renderOperationComponent(rawOp, t, opts = {}) {
       const srcP = document.createElement('p');
       srcP.className = 'is-size-7 mt-1';
       const label = T('source-label', 'Source:');
-      srcP.innerHTML = `${label} ${renderAccount(opSource, { short: false })}`;
+      srcP.innerHTML = `${escapeHtml(label)} ${renderAccount(opSource, { short: false })}`;
       box.appendChild(srcP);
     }
   }
@@ -1194,14 +1190,14 @@ export function renderOperationComponent(rawOp, t, opts = {}) {
   if (showTransactionLink && c.txHash) {
     const txP = document.createElement('p');
     txP.className = 'is-size-7';
-    txP.innerHTML = `Transaction: <a class="is-mono" href="/transaction/${c.txHash}">${shorten(c.txHash)}</a>`;
+    txP.innerHTML = `Transaction: <a class="is-mono" href="/transaction/${encodeURIComponent(c.txHash)}">${escapeHtml(shorten(c.txHash))}</a>`;
     box.appendChild(txP);
   }
 
   if (c.memo) {
     const memoP = document.createElement('p');
     memoP.className = 'is-size-7';
-    const typeLabel = c.memoType ? ` <span class="has-text-grey">(${c.memoType})</span>` : '';
+    const typeLabel = c.memoType ? ` <span class="has-text-grey">(${escapeHtml(c.memoType)})</span>` : '';
     memoP.innerHTML = `<strong>${T('memo-label', 'Memo')}:</strong>${typeLabel} <span class="is-mono">${escapeHtml(c.memo)}</span>`;
     box.appendChild(memoP);
   }
@@ -1292,19 +1288,19 @@ export function renderEffects(effects, t) {
 
     let content = '';
     if (e.type === 'account_credited') {
-      const amt = formatAmount(e.amount);
+      const amt = escapeHtml(formatAmount(e.amount));
       const asset = renderAsset(getAsset());
       const acc = renderAccount(e.account);
       content = `<strong>${t('effect-credited')}:</strong> ${amt} ${asset} <span class="mx-1">→</span> ${acc}`;
     } else if (e.type === 'account_debited') {
-      const amt = formatAmount(e.amount);
+      const amt = escapeHtml(formatAmount(e.amount));
       const asset = renderAsset(getAsset());
       const acc = renderAccount(e.account);
       content = `<strong>${t('effect-debited')}:</strong> ${amt} ${asset} <span class="mx-1">@</span> ${acc}`;
     } else if (e.type === 'trade') {
-      const soldAmt = formatAmount(e.sold_amount);
+      const soldAmt = escapeHtml(formatAmount(e.sold_amount));
       const soldAsset = renderAsset(getAsset('sold_'));
-      const boughtAmt = formatAmount(e.bought_amount);
+      const boughtAmt = escapeHtml(formatAmount(e.bought_amount));
       const boughtAsset = renderAsset(getAsset('bought_'));
       content = `<strong>${t('effect-trade')}:</strong> ${t('effect-sold')} ${soldAmt} ${soldAsset} <span class="mx-1">→</span> ${t('effect-bought')} ${boughtAmt} ${boughtAsset}`;
 
@@ -1314,13 +1310,13 @@ export function renderEffects(effects, t) {
             content += `${t('effect-counterparty', 'Counterparty')}: ${renderAccount(e.seller)} `;
         }
         if (e.offer_id) {
-            content += `(${t('effect-offer-id', 'Offer ID')} ${e.offer_id})`;
+            content += `(${t('effect-offer-id', 'Offer ID')} ${escapeHtml(e.offer_id)})`;
         }
         content += `</span>`;
       }
     } else if (e.type === 'liquidity_pool_trade') {
       const poolId = e.liquidity_pool ? e.liquidity_pool.id : null;
-      const poolLink = poolId ? `<a href="/pool/${poolId}">${shorten(poolId)}</a>` : '—';
+      const poolLink = poolId ? `<a href="/pool/${encodeURIComponent(poolId)}">${escapeHtml(shorten(poolId))}</a>` : '—';
 
       const parseAsset = (str) => {
         if (!str || str === 'native') return 'native';
@@ -1329,17 +1325,17 @@ export function renderEffects(effects, t) {
         return str;
       };
 
-      const soldAmt = formatAmount(e.sold ? e.sold.amount : '0');
+      const soldAmt = escapeHtml(formatAmount(e.sold ? e.sold.amount : '0'));
       const soldAsset = renderAsset(parseAsset(e.sold ? e.sold.asset : null));
-      const boughtAmt = formatAmount(e.bought ? e.bought.amount : '0');
+      const boughtAmt = escapeHtml(formatAmount(e.bought ? e.bought.amount : '0'));
       const boughtAsset = renderAsset(parseAsset(e.bought ? e.bought.asset : null));
 
       content = `<strong>${t('effect-lp-trade', 'Liquidity Pool Trade')}</strong> (${poolLink})` +
                 `<br>${t('effect-sold')} ${soldAmt} ${soldAsset} <span class="mx-1">→</span> ${t('effect-bought')} ${boughtAmt} ${boughtAsset}`;
     } else if (e.type === 'liquidity_pool_deposited') {
       const poolId = e.liquidity_pool ? e.liquidity_pool.id : null;
-      const poolLink = poolId ? `<a href="/pool/${poolId}">${shorten(poolId)}</a>` : '—';
-      const shares = formatAmount(e.shares_received);
+      const poolLink = poolId ? `<a href="/pool/${encodeURIComponent(poolId)}">${escapeHtml(shorten(poolId))}</a>` : '—';
+      const shares = escapeHtml(formatAmount(e.shares_received));
 
       let reservesHtml = '';
       if (Array.isArray(e.reserves_deposited)) {
@@ -1352,7 +1348,7 @@ export function renderEffects(effects, t) {
              if (parts.length === 2) assetObj = { asset_code: parts[0], asset_issuer: parts[1] };
              else assetObj = assetStr;
            }
-           return `<div>+ ${formatAmount(r.amount)} ${renderAsset(assetObj)}</div>`;
+           return `<div>+ ${escapeHtml(formatAmount(r.amount))} ${renderAsset(assetObj)}</div>`;
         }).join('');
       }
 
@@ -1362,8 +1358,8 @@ export function renderEffects(effects, t) {
 
     } else if (e.type === 'liquidity_pool_withdrew') {
       const poolId = e.liquidity_pool ? e.liquidity_pool.id : null;
-      const poolLink = poolId ? `<a href="/pool/${poolId}">${shorten(poolId)}</a>` : '—';
-      const shares = formatAmount(e.shares_revoked);
+      const poolLink = poolId ? `<a href="/pool/${encodeURIComponent(poolId)}">${escapeHtml(shorten(poolId))}</a>` : '—';
+      const shares = escapeHtml(formatAmount(e.shares_revoked));
 
       let reservesHtml = '';
       if (Array.isArray(e.reserves_received)) {
@@ -1376,7 +1372,7 @@ export function renderEffects(effects, t) {
              if (parts.length === 2) assetObj = { asset_code: parts[0], asset_issuer: parts[1] };
              else assetObj = assetStr;
            }
-           return `<div>+ ${formatAmount(r.amount)} ${renderAsset(assetObj)}</div>`;
+           return `<div>+ ${escapeHtml(formatAmount(r.amount))} ${renderAsset(assetObj)}</div>`;
         }).join('');
       }
 
@@ -1390,7 +1386,7 @@ export function renderEffects(effects, t) {
     } else if (e.type === 'account_removed') {
       content = `<strong>${t('effect-account-removed', 'Account removed')}</strong>`;
     } else {
-      content = `<strong>${e.type}</strong> <span class="is-italic has-text-grey-light">${e.id}</span>`;
+      content = `<strong>${escapeHtml(e.type)}</strong> <span class="is-italic has-text-grey-light">${escapeHtml(e.id)}</span>`;
     }
 
     wrapper.innerHTML = content;

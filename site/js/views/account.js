@@ -1,7 +1,14 @@
-import { shorten, isLocalLike, getHorizonURL, decodeTextValue, setPageTitle, muxedAccountToAccountId } from '../common.js';
+import { shorten, isLocalLike, getHorizonURL, decodeTextValue, setPageTitle, muxedAccountToAccountId, escapeHtml } from '../common.js';
+import { DEFAULT_STATS_YEAR } from '../account-year-stats-core.mjs';
 
 const horizonBase = getHorizonURL();
 const poolMetaCache = new Map();
+let removePopoversListener = null;
+
+export function cleanup() {
+    if (removePopoversListener) removePopoversListener();
+    removePopoversListener = null;
+}
 
 function formatAssetLabel(asset) {
     if (!asset || asset === 'native') {
@@ -37,7 +44,7 @@ function createPopover(triggerHtml, contentHtml) {
 
     wrapper.innerHTML = `
         ${triggerHtml}
-        <div class="popover-content cursor-default" onclick="event.stopPropagation()">
+        <div class="popover-content cursor-default">
             ${contentHtml}
         </div>
     `;
@@ -48,22 +55,23 @@ function createBalanceCard({ title, subtitle = '', amount = '—', meta = null, 
     const card = document.createElement('div');
     card.className = 'box is-size-7';
 
+    const safeTitle = escapeHtml(title);
     const titleHtml = href
-        ? `<a class="has-text-weight-semibold" href="${href}">${title}</a>`
-        : `<span class="has-text-weight-semibold">${title}</span>`;
+        ? `<a class="has-text-weight-semibold" href="${escapeHtml(href)}">${safeTitle}</a>`
+        : `<span class="has-text-weight-semibold">${safeTitle}</span>`;
 
     card.innerHTML = `
       <div class="level is-mobile">
         <div class="level-left">
           <div>
             <p>${titleHtml}</p>
-            ${subtitle ? `<p class="is-size-7 has-text-grey">${subtitle}</p>` : ''}
+            ${subtitle ? `<p class="is-size-7 has-text-grey">${escapeHtml(subtitle)}</p>` : ''}
           </div>
         </div>
         <div class="level-right">
           <div class="has-text-right is-mono balance-amount">
             <div class="balance-amount-main">
-              <span class="has-text-weight-semibold">${amount}</span>
+              <span class="has-text-weight-semibold">${escapeHtml(amount)}</span>
             </div>
           </div>
         </div>
@@ -77,7 +85,7 @@ function createBalanceCard({ title, subtitle = '', amount = '—', meta = null, 
             if (typeof meta === 'string') {
                  const span = document.createElement('span');
                  span.className = 'balance-meta';
-                 span.innerHTML = meta;
+                 span.textContent = meta;
                  metaContainer.appendChild(span);
             } else if (meta instanceof HTMLElement) {
                  const span = document.createElement('span');
@@ -106,7 +114,9 @@ export async function init(params, i18n) {
     function closePopovers() {
         document.querySelectorAll('.popover-wrapper.is-active').forEach(el => el.classList.remove('is-active'));
     }
+    if (removePopoversListener) removePopoversListener();
     document.addEventListener('click', closePopovers);
+    removePopoversListener = () => document.removeEventListener('click', closePopovers);
 
     const statusLabel = document.getElementById('status-label');
     const accountIdDisplay = document.getElementById('account-id-display');
@@ -179,7 +189,7 @@ export async function init(params, i18n) {
             linkEl.textContent = `${t('pool-label')}: ${label}`;
 
             if (subtitleEl) {
-                subtitleEl.innerHTML = `${t('pool-id-label')}: ${shorten(poolId)}`;
+                subtitleEl.textContent = `${t('pool-id-label')}: ${shorten(poolId)}`;
                 if (shareBalance) {
                     updatePoolShareInfo(subtitleEl, poolId, reserves, totalShares, shareBalance);
                 }
@@ -208,7 +218,12 @@ export async function init(params, i18n) {
 
             if (parts.length) {
                 const info = parts.join(' + ');
-                subtitleEl.innerHTML += `<br><span class="has-text-grey-dark" style="font-size: 0.9em">~ ${info}</span>`;
+                const lineBreak = document.createElement('br');
+                const span = document.createElement('span');
+                span.className = 'has-text-grey-dark';
+                span.style.fontSize = '0.9em';
+                span.textContent = `~ ${info}`;
+                subtitleEl.append(lineBreak, span);
             }
         }
     }
@@ -295,8 +310,8 @@ export async function init(params, i18n) {
 
             const detailsHtml = detailsRows.map(row => `
                 <div class="popover-row">
-                    <span>${row.label}:</span>
-                    <span class="has-text-weight-semibold">${row.value}</span>
+                    <span>${escapeHtml(row.label)}:</span>
+                    <span class="has-text-weight-semibold">${escapeHtml(row.value)}</span>
                 </div>
             `).join('') + `
                 <div class="popover-divider"></div>
@@ -347,7 +362,7 @@ export async function init(params, i18n) {
                 let meta = '';
                 if (extras.length > 0) {
                     const rows = extras.map(e => `
-                        <div class="popover-row"><span>${e}</span></div>
+                        <div class="popover-row"><span>${escapeHtml(e)}</span></div>
                     `).join('');
                      meta = createPopover(
                         `<span class="tag is-light is-size-7">★ ${t('balance-details')}</span>`,
@@ -412,12 +427,12 @@ export async function init(params, i18n) {
 
             item.innerHTML = `
                 <div class="signer-details">
-                    <p class="is-size-7 has-text-weight-semibold is-mono text-truncate" title="${s.key}">
-                        ${link ? `<a href="${link}">${keyLabel}</a>` : keyLabel}
+                    <p class="is-size-7 has-text-weight-semibold is-mono text-truncate" title="${escapeHtml(s.key)}">
+                        ${link ? `<a href="${escapeHtml(link)}">${escapeHtml(keyLabel)}</a>` : escapeHtml(keyLabel)}
                     </p>
-                    <p class="is-size-7 has-text-grey-light text-truncate">${s.type}</p>
+                    <p class="is-size-7 has-text-grey-light text-truncate">${escapeHtml(s.type)}</p>
                 </div>
-                <span class="tag is-info is-light has-text-weight-bold">W: ${s.weight}</span>
+                <span class="tag is-info is-light has-text-weight-bold">W: ${escapeHtml(s.weight)}</span>
             `;
             signersEl.appendChild(item);
         });
@@ -459,7 +474,7 @@ export async function init(params, i18n) {
                 }
 
                 item.innerHTML = `
-                    <span class="data-key text-truncate" title="${key}">${key}</span>
+                    <span class="data-key text-truncate" title="${escapeHtml(key)}">${escapeHtml(key)}</span>
                     <div class="data-value-box is-mono break-word">
                         ${valueHtml}
                     </div>
@@ -660,7 +675,7 @@ export async function init(params, i18n) {
         const btnExpert = document.getElementById('btn-expert');
         const btnOperations = document.getElementById('btn-operations');
         const btnOffers = document.getElementById('btn-offers');
-        const btn2025 = document.getElementById('btn-2025-stats');
+        const btnYearStats = document.getElementById('btn-year-stats');
 
         if(btnBsn) btnBsn.href = `https://bsn.expert/accounts/${id}`;
         if(btnScopuly) btnScopuly.href = `https://scopuly.com/account/${id}`;
@@ -668,7 +683,10 @@ export async function init(params, i18n) {
         if(btnExpert) btnExpert.href = `https://stellar.expert/explorer/public/account/${id}`;
         if(btnOperations) btnOperations.href = `/account/${encodeURIComponent(id)}/operations`;
         if(btnOffers) btnOffers.href = `/account/${encodeURIComponent(id)}/offers`;
-        if(btn2025) btn2025.href = `/account/${encodeURIComponent(id)}/2025`;
+        if(btnYearStats) {
+            btnYearStats.href = `/account/${encodeURIComponent(id)}/${DEFAULT_STATS_YEAR}`;
+            btnYearStats.textContent = t('btn-year-rewind', { year: DEFAULT_STATS_YEAR });
+        }
 
         loadIssuedAssets(account.id);
     }
@@ -771,7 +789,10 @@ export async function init(params, i18n) {
             renderBsnTags(income);
         } catch (e) {
             console.error(e);
-            bsnTagsList.innerHTML = `<div class="notification is-danger is-light">${t('error-load-bsn-tags')}: ${e.message}</div>`;
+            const error = document.createElement('div');
+            error.className = 'notification is-danger is-light';
+            error.textContent = `${t('error-load-bsn-tags')}: ${e.message}`;
+            bsnTagsList.replaceChildren(error);
         } finally {
             bsnTagsLoader.classList.add('is-hidden');
         }

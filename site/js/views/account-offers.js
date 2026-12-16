@@ -1,4 +1,4 @@
-import { shorten, getHorizonURL } from '../common.js';
+import { shorten, getHorizonURL, escapeHtml } from '../common.js';
 
 const horizonBase = getHorizonURL();
 
@@ -13,7 +13,7 @@ function assetLabel(asset) {
     const issuer = asset.asset_issuer || '';
     const text = `${code}`;
     const href = issuer ? `/asset/${encodeURIComponent(`${code}-${issuer}`)}` : null;
-    return href ? `<a href="${href}">${text}</a>` : text;
+    return href ? `<a href="${href}">${escapeHtml(text)}</a>` : escapeHtml(text);
 }
 
 function getAssetCode(asset) {
@@ -32,9 +32,10 @@ function formatDate(isoStr) {
     }
 }
 
-export async function init(params, i18n) {
+export async function init(params, i18n, context = {}) {
     const { t } = i18n;
     const [accountId] = params;
+    const isActive = () => !context.signal?.aborted;
     
     // UI References
     const accountIdEl = document.getElementById('account-id');
@@ -57,6 +58,7 @@ export async function init(params, i18n) {
 
     let offers = [];
     let nextCursor = null;
+    let isLoading = false;
     let currentSort = { column: null, direction: 'asc' }; // 'asc' or 'desc'
 
     function setStatus(state) {
@@ -101,7 +103,7 @@ export async function init(params, i18n) {
         url.searchParams.set('limit', limit);
         if (cursor) url.searchParams.set('cursor', cursor);
 
-        const res = await fetch(url.toString());
+        const res = await fetch(url.toString(), { signal: context.signal });
         if (!res.ok) {
             throw new Error(`Horizon error ${res.status}`);
         }
@@ -202,50 +204,55 @@ export async function init(params, i18n) {
             const sellingAssetLabel = assetLabel(offer.selling);
 
             tr.innerHTML = `
-                <td><a href="/offer/${offer.id}">${offer.id}</a></td>
+                <td><a href="/offer/${encodeURIComponent(offer.id)}">${escapeHtml(offer.id)}</a></td>
 
-                <td><span class="has-text-weight-medium">${offer.amount}</span></td>
+                <td><span class="has-text-weight-medium">${escapeHtml(offer.amount)}</span></td>
                 <td><small>${sellingAssetLabel}</small></td>
 
                 <td><span class="has-text-weight-medium">${amountBuying.toFixed(7).replace(/\.?0+$/, '')}</span></td>
                 <td><small>${buyingAssetLabel}</small></td>
 
-                <td>${price}</td>
+                <td>${escapeHtml(price)}</td>
                 <td>${invPrice.toFixed(7).replace(/\.?0+$/, '')}</td>
-                <td class="is-size-7">${formatDate(offer.last_modified_time)}</td>
+                <td class="is-size-7">${escapeHtml(formatDate(offer.last_modified_time))}</td>
             `;
             tbody.appendChild(tr);
         });
     }
 
     const loadBatch = async (opts = {}) => {
+        if (isLoading || !isActive()) return;
+        isLoading = true;
+        if (loadMoreBtn) loadMoreBtn.disabled = true;
         clearError();
         showLoading(true);
+        const limit = opts.limit || 50;
         try {
-            const batch = await fetchOffers(accountId, opts);
+            const batch = await fetchOffers(accountId, { ...opts, limit });
+            if (!isActive()) return;
             if (opts.cursor) {
                 offers = offers.concat(batch);
             } else {
                 offers = batch;
             }
-            nextCursor = batch.length ? batch[batch.length - 1].paging_token : null;
-            
+            nextCursor = batch.length < limit ? null : batch[batch.length - 1].paging_token;
             renderOffers();
-            
-            if (loadMoreBtn) {
-                loadMoreBtn.disabled = !nextCursor;
-            }
             setStatus('ok');
         } catch (e) {
-            console.error(e);
-            showError('error-load-offers', { detail: e.message || t('error-unknown') });
+            if (isActive()) {
+                console.error(e);
+                showError('error-load-offers', { detail: e.message || t('error-unknown') });
+            }
         } finally {
+            isLoading = false;
             showLoading(false);
+            if (loadMoreBtn) loadMoreBtn.disabled = !nextCursor || !isActive();
         }
     };
 
     if (loadMoreBtn) {
         loadMoreBtn.addEventListener('click', async () => {
+            if (isLoading) return;
             if (!nextCursor) {
                 loadMoreBtn.disabled = true;
                 return;

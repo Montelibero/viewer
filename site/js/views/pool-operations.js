@@ -1,4 +1,4 @@
-import { assetLabelFull, renderOperationComponent } from '../operation-view.js';
+import { renderOperationComponent } from '../operation-view.js';
 import { getHorizonURL } from '../common.js';
 
 const horizonBase = getHorizonURL();
@@ -80,6 +80,13 @@ function parseTypeTokens(raw) {
 }
 
 export async function init(params, i18n, context = {}) {
+    const root = document.querySelector('.market-view');
+    const get = id => root.querySelector('#' + id);
+    get('market-theme').onclick = () => {
+      const html = document.documentElement;
+      const dark = html.dataset.theme ? html.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+      html.dataset.theme = dark ? 'light' : 'dark';
+    };
     const { t } = i18n;
     const [poolId] = params;
     const isActive = () => !context.signal?.aborted;
@@ -93,7 +100,13 @@ export async function init(params, i18n, context = {}) {
     const loader = document.getElementById('loader');
     const container = document.getElementById('operations-container');
 
-    if (poolEl) poolEl.textContent = poolId;
+    if (poolEl) {
+      const link = document.createElement('a');
+      link.href = '/pool/' + encodeURIComponent(poolId);
+      link.textContent = poolId.slice(0, 8) + '…' + poolId.slice(-8);
+      link.title = poolId;
+      poolEl.replaceChildren(link);
+    }
 
     let operations = [];
     let nextCursor = null;
@@ -151,23 +164,59 @@ export async function init(params, i18n, context = {}) {
         return data?._embedded?.records || [];
     }
 
+    let kind = 'all';
+    const search = get('market-search');
+    const tabs = root.querySelectorAll('[data-filter]');
+    function category(op) {
+      if (op.type === 'liquidity_pool_deposit') return 'deposit';
+      if (op.type === 'liquidity_pool_withdraw') return 'withdraw';
+      if (op.type.startsWith('path_payment') || op.type.includes('offer')) return 'swap';
+      return 'other';
+    }
+
     function renderOperations(list) {
-        if (!container) return;
-        container.innerHTML = '';
-
-        if (!list.length) {
-            container.innerHTML = `<p class="has-text-grey">${t('ops-empty')}</p>`;
-            return;
+      container.replaceChildren();
+      const term = search.value.trim().toLowerCase();
+      for (const button of tabs) button.setAttribute('aria-pressed', String(button.dataset.filter === kind));
+      let day;
+      for (const op of list) {
+        if (kind !== 'all' && category(op) !== kind) continue;
+        const reserves = op.reserves_deposited || op.reserves_received || [];
+        const amounts = reserves.map(r => r.amount + ' ' + (r.asset === 'native' ? 'XLM' : r.asset.split(':')[0]));
+        const fields = [op.source_account, op.from, op.to, op.transaction_hash, op.type, op.transaction?.memo,
+          ...Object.entries(op).filter(([key]) => key.includes('asset')).map(([, v]) => v === 'native' ? 'XLM' : v),
+          ...reserves.map(r => r.asset), ...amounts];
+        if (term && !fields.join(' ').toLowerCase().includes(term)) continue;
+        const date = new Date(op.created_at);
+        const label = date.toLocaleDateString(i18n.lang(), { dateStyle: 'long' });
+        if (label !== day) {
+          day = label;
+          const heading = document.createElement('h3');
+          heading.textContent = label;
+          container.append(heading);
         }
-
-        list.forEach(op => {
-            const box = renderOperationComponent(op, t, {
-                showTransactionLink: true,
-                showSource: true,
-                allowLoadEffects: true
-            });
-            container.appendChild(box);
-        });
+        const item = document.createElement('details');
+        const summary = document.createElement('summary');
+        summary.innerHTML = '<span><b></b><small></small></span><strong></strong>';
+        const failed = op.transaction_successful === false;
+        summary.firstChild.firstChild.textContent = (failed ? t('status-failed') + ' · ' : '') + t(op.type, op.type);
+        const source = op.source_account || '';
+        summary.querySelector('small').textContent = source.slice(0,5) + '…' + source.slice(-5) + ' · ' +
+          date.toLocaleTimeString(i18n.lang(), { timeStyle: 'short' });
+        if (op.type.startsWith('path_payment')) {
+          amounts.push(op.source_amount + ' ' + (op.source_asset_code || 'XLM'), op.amount + ' ' + (op.asset_code || 'XLM'));
+        }
+        summary.lastChild.textContent = amounts.join(op.type.startsWith('path_payment') ? ' → ' : ' · ');
+        if (failed) summary.className = 'has-text-danger';
+        item.append(summary);
+        item.ontoggle = () => {
+          if (item.open && item.children.length === 1) {
+            item.append(renderOperationComponent(op, t, { showTransactionLink: true, showSource: true, allowLoadEffects: true }));
+          }
+        };
+        container.append(item);
+      }
+      if (!container.children.length) container.textContent = t('ops-empty');
     }
 
     const applyAndRender = (opts = {}) => {
@@ -284,6 +333,12 @@ export async function init(params, i18n, context = {}) {
         });
     }
 
+    search.oninput = () => applyAndRender();
+    for (const button of tabs) button.onclick = () => {
+      kind = button.dataset.filter;
+      applyAndRender();
+    };
+
     const btnApply = document.getElementById('btn-apply-filter');
     if (btnApply) btnApply.addEventListener('click', applyFilterAndReload);
 
@@ -291,6 +346,8 @@ export async function init(params, i18n, context = {}) {
     if (btnClear) {
         btnClear.addEventListener('click', () => {
             if (isLoading) return;
+            kind = 'all';
+            search.value = '';
             document.getElementById('filter-amount').value = '';
             document.getElementById('filter-asset').value = '';
             document.getElementById('filter-type').value = '';

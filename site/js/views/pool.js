@@ -3,6 +3,13 @@ import { shorten, getHorizonURL, setPageTitle } from '../common.js';
 const horizonBase = getHorizonURL();
 
 export async function init(params, i18n) {
+    const root = document.querySelector('.market-view');
+    const get = id => root.querySelector('#' + id);
+    get('market-theme').onclick = () => {
+      const html = document.documentElement;
+      const dark = html.dataset.theme ? html.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+      html.dataset.theme = dark ? 'light' : 'dark';
+    };
     const { t } = i18n;
     const [poolId] = params;
 
@@ -19,7 +26,7 @@ export async function init(params, i18n) {
     const holdersLoader = document.getElementById('holders-loader');
 
     let holdersData = null;
-    let holdersVisible = false;
+    let totalShares = 0;
 
     if (poolIdEl) poolIdEl.textContent = poolId;
 
@@ -145,7 +152,9 @@ export async function init(params, i18n) {
         const updatedEl = document.getElementById('pool-updated');
 
         if(typeEl) typeEl.textContent = pool.type || '—';
-        if(feeEl) feeEl.textContent = pool.fee_bp ?? '—';
+        totalShares = Number(pool.total_shares);
+        get('pool-pair').textContent = pool.reserves.map(r => r.asset === 'native' ? 'XLM' : r.asset.split(':')[0]).join(' / ');
+        feeEl.textContent = pool.fee_bp == null ? '—' : (pool.fee_bp / 100).toFixed(2) + '%';
         if(sharesEl) sharesEl.textContent = pool.total_shares ?? '—';
         if(tlEl) tlEl.textContent = pool.total_trustlines ?? '—';
         if(updatedEl) updatedEl.textContent = pool.last_modified_time ? `${t('updated-label')}: ${pool.last_modified_time}` : '';
@@ -299,6 +308,14 @@ export async function init(params, i18n) {
             const cellBalance = document.createElement('td');
             cellBalance.className = 'has-text-right is-mono';
             cellBalance.textContent = h.balance.toFixed(7);
+            if (totalShares > 0) {
+              const fraction = h.balance / totalShares;
+              const share = document.createElement('small');
+              share.textContent = fraction.toLocaleString(i18n.lang(), { style: 'percent', maximumFractionDigits: 5 });
+              const bar = document.createElement('progress');
+              bar.value = fraction;
+              cellBalance.append(share, bar);
+            }
 
             row.appendChild(cellId);
             row.appendChild(cellBalance);
@@ -313,7 +330,7 @@ export async function init(params, i18n) {
         if (!poolId || !holdersBox) return;
 
         holdersBox.classList.remove('is-hidden');
-        holdersVisible = true;
+        btnHolders.disabled = true;
 
         if (holdersLoader) {
             holdersLoader.textContent = t('loader-text');
@@ -330,6 +347,7 @@ export async function init(params, i18n) {
             console.error(e);
             showError('error-load-holders', { detail: e.message || t('error-unknown') });
         } finally {
+            btnHolders.disabled = false;
             if (holdersLoader) holdersLoader.classList.add('is-hidden');
         }
     }
@@ -338,7 +356,8 @@ export async function init(params, i18n) {
     if (btnHolders) {
         btnHolders.addEventListener('click', (e) => {
             e.preventDefault();
-            loadHolders();
+            if (holdersData) holdersBox.classList.toggle('is-hidden');
+            else loadHolders();
         });
     }
 

@@ -18,5 +18,15 @@
   "expert-th-date": "Fecha",
   "expert-th-initiator": "Iniciador",
   "expert-th-topic": "Evento",
-  "error-load-expert": "No se pudo cargar el historial"
+  "error-load-expert": "No se pudo cargar el historial",
+  "theme": "Cambiar tema",
+  "copy": "Copiar",
+  "manual": "Copiar selección",
+  "all": "Todos",
+  "none": "Sin resultados",
+  "btn-load-more": "Cargar más",
+  "fresh": "Recientes · RPC",
+  "archive": "Historial · Stellar Expert",
+  "loaded": "Eventos cargados",
+  "search": "Dirección, evento o hash"
 }

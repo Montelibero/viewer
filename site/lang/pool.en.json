@@ -31,5 +31,7 @@
   "error-no-pool-id": "Could not detect poolId from URL.",
   "error-load-pool": "Failed to load pool",
   "error-load-holders": "Failed to load holders",
-  "error-unknown": "Unknown error"
+  "error-unknown": "Unknown error",
+  "technical": "Details and links",
+  "theme": "Switch theme"
 }

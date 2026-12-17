@@ -1,6 +1,6 @@
 {
   "back-home": "На главную",
-  "header-title": "Оффер",
+  "header-title": "Ордер",
   "status-loading": "Загрузка…",
   "status-ok": "Успешно",
   "status-error": "Ошибка",
@@ -8,10 +8,10 @@
   "loader-text": "Загрузка",
   "seller-label": "Продавец",
   "updated-label": "Последнее обновление",
-  "ledger-label": "Ledger",
+  "ledger-label": "Блок",
   "details-title": "Детали",
   "links-title": "Horizon",
-  "link-trades": "Сделки",
+  "link-trades": "История сделок",
   "raw-json-title": "Сырой JSON",
   "selling-label": "Продаём",
   "buying-label": "Покупаем",
@@ -19,5 +19,9 @@
   "price-label": "Цена",
   "error-no-offer-id": "Не удалось определить ID оффера из URL.",
   "error-load-offer": "Не удалось загрузить оффер",
-  "error-unknown": "Неизвестная ошибка"
+  "error-unknown": "Неизвестная ошибка",
+  "remaining": "Осталось продать",
+  "receive": "При полном исполнении",
+  "orders": "Ордера продавца",
+  "theme": "Сменить тему"
 }

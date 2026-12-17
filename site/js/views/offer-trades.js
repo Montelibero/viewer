@@ -110,7 +110,7 @@ function renderOfferSummary(offer, t) {
     if (updatedEl) updatedEl.textContent = updatedAt;
     if (ledgerEl) ledgerEl.textContent = offer.last_modified_ledger || '—';
 
-    const offerIdEl = document.getElementById('offer-id');
+    const offerIdEl = document.querySelector('#offer-id a');
     if (offerIdEl) {
         offerIdEl.textContent = `${offer.id || ''} · ${sellingCode} → ${buyingCode}`;
     }
@@ -130,25 +130,15 @@ function createTradeCard(trade, t) {
     const priceD = trade.price?.d || 1;
     const price = (typeof trade.price === 'object') ? (priceN / priceD).toFixed(7) : trade.price;
 
-    const soldLabel = t('trade-sold') || 'Sold';
-    const boughtLabel = t('trade-bought') || 'Bought';
+    const partyLink = side => {
+      const account = trade[side + '_account'];
+      const pool = trade[side + '_liquidity_pool_id'];
+      if (!account && !pool) return '—';
+      const href = account ? '/account/' + encodeURIComponent(account) : '/pool/' + encodeURIComponent(pool);
+      return '<a class="is-mono" href="' + href + '">' + escapeHtml(shorten(account || pool)) + '</a>';
+    };
     const priceLabel = t('trade-price') || 'Price';
     const counterpartyLabel = t('trade-counterparty') || 'Counterparty';
-
-    // Determine direction if possible?
-    // Horizon /offers/{id}/trades returns trades where the offer is involved.
-    // If base_is_seller is true, the base asset was sold.
-    // However, the context is "Trades for Offer X".
-    // We can just list "Sold X for Y" or "Bought X with Y".
-    // Or just "Base: ... Counter: ..."
-
-    // Let's stick to a simple visual:
-    // Left: Base Amount Asset
-    // Right: Counter Amount Asset
-    // And indication of "Sold" or "Bought" ?
-
-    // Actually, `base_is_seller` tells us if the base asset seller is the maker or something.
-    // But simply showing both sides is safest.
 
     box.innerHTML = `
         <div class="level is-mobile mb-1">
@@ -178,9 +168,9 @@ function createTradeCard(trade, t) {
         </div>
         <div class="is-size-7 mt-1">
              <span class="has-text-grey">${counterpartyLabel}:</span>
-             <a href="/account/${encodeURIComponent(trade.counter_account)}" class="is-mono">${escapeHtml(shorten(trade.counter_account))}</a>
+             ${partyLink('counter')}
              <span class="has-text-grey mx-1">/</span>
-             <a href="/account/${encodeURIComponent(trade.base_account)}" class="is-mono">${escapeHtml(shorten(trade.base_account))}</a>
+             ${partyLink('base')}
         </div>
     `;
 
@@ -188,6 +178,13 @@ function createTradeCard(trade, t) {
 }
 
 export async function init(params, i18n, context = {}) {
+    const root = document.querySelector('.market-view');
+    const get = id => root.querySelector('#' + id);
+    get('market-theme').onclick = () => {
+      const html = document.documentElement;
+      const dark = html.dataset.theme ? html.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+      html.dataset.theme = dark ? 'light' : 'dark';
+    };
     const { t } = i18n;
     const [offerId] = params;
     const isActive = () => !context.signal?.aborted;
@@ -204,6 +201,12 @@ export async function init(params, i18n, context = {}) {
     if (offerEl) offerEl.textContent = offerId;
 
     let trades = [];
+    let offer = null;
+    const search = get('market-search');
+    const back = document.createElement('a');
+    back.href = '/offer/' + offerId;
+    back.textContent = '#' + offerId;
+    offerEl.replaceChildren(back);
     let nextCursor = null;
     let isLoading = false;
 
@@ -265,19 +268,92 @@ export async function init(params, i18n, context = {}) {
         return res.json();
     }
 
+    // Keep both legs in stroops until the final price division.
+    function units(value) {
+      const [whole, fraction = ''] = String(value).split('.');
+      return BigInt(whole + fraction.padEnd(7, '0'));
+    }
+
+    function decimal(value) {
+      const digits = value.toString().padStart(8, '0');
+      return digits.slice(0, -7) + '.' + digits.slice(-7);
+    }
+
+    function execution(trade) {
+      let side;
+      if (String(trade.base_offer_id) === offerId) side = 'base';
+      else if (String(trade.counter_offer_id) === offerId) side = 'counter';
+      else if (offer && trade.base_account !== trade.counter_account) {
+        if (trade.base_account === offer.seller) side = 'base';
+        if (trade.counter_account === offer.seller) side = 'counter';
+      }
+      if (!side) return null;
+      const other = side === 'base' ? 'counter' : 'base';
+      const asset = key => [trade[key + '_asset_code'] || 'XLM', trade[key + '_asset_issuer'] || ''].join(':');
+      return {
+        pair: asset(side) + '/' + asset(other),
+        sold: units(trade[side + '_amount']),
+        received: units(trade[other + '_amount']),
+        base: trade[side + '_asset_code'] || 'XLM',
+        counter: trade[other + '_asset_code'] || 'XLM',
+        party: trade[other + '_account'] || trade[other + '_liquidity_pool_id']
+      };
+    }
+
+    function plot(rows) {
+      const chart = get('execution');
+      chart.replaceChildren();
+      get('m-count').textContent = rows.length;
+      get('m-sold').textContent = get('m-weighted').textContent = '—';
+      if (!rows.length) return;
+      if (rows.some(row => !row || row.pair !== rows[0].pair || row.sold <= 0n)) {
+        chart.textContent = t('unknown-side');
+        return;
+      }
+      const sold = rows.reduce((sum, row) => sum + row.sold, 0n);
+      const received = rows.reduce((sum, row) => sum + row.received, 0n);
+      const { base, counter } = rows[0];
+      get('m-sold').textContent = decimal(sold) + ' ' + base;
+      get('m-weighted').textContent = decimal((received * 10000000n + sold / 2n) / sold) + ' ' + counter + '/' + base;
+      const title = document.createElement('h3');
+      title.textContent = t('cumulative') + ' · ' + base;
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 600 110');
+      let sum = 0n;
+      let path = 'M 1 108';
+      rows.slice().reverse().forEach((row, index) => {
+        sum += row.sold;
+        path += ' H ' + (1 + 597 * (index + 1) / rows.length) + ' V ' + (108 - 104 * Number(sum) / Number(sold));
+      });
+      svg.innerHTML = '<path d="' + path + '" fill="none" stroke="#00b69c" stroke-width="3"/>';
+      chart.append(title, svg);
+    }
+
     function renderTrades(list) {
-        if (!container) return;
-        container.innerHTML = '';
-
-        if (!list.length) {
-            container.innerHTML = `<p class="has-text-grey">${t('trades-empty') || 'No trades found'}</p>`;
-            return;
-        }
-
-        list.forEach(trade => {
-            const box = createTradeCard(trade, t);
-            container.appendChild(box);
-        });
+      container.replaceChildren();
+      const term = search.value.trim().toLowerCase();
+      const rows = [];
+      for (const trade of list) {
+        const row = execution(trade);
+        const key = [trade.base_account, trade.counter_account, trade.id, row?.party].join(' ');
+        if (!key.toLowerCase().includes(term)) continue;
+        rows.push(row);
+        const item = document.createElement('details');
+        const summary = document.createElement('summary');
+        summary.innerHTML = '<span><b></b><small></small></span><strong></strong>';
+        summary.querySelector('b').textContent = shorten(row?.party || trade.id);
+        summary.querySelector('small').textContent = new Date(trade.ledger_close_time).toLocaleString(i18n.lang());
+        summary.lastChild.textContent = row
+          ? decimal(row.sold) + ' ' + row.base + ' → ' + decimal(row.received) + ' ' + row.counter
+          : trade.base_amount + ' ' + (trade.base_asset_code || 'XLM') + ' ↔ ' + trade.counter_amount + ' ' + (trade.counter_asset_code || 'XLM');
+        item.append(summary);
+        item.ontoggle = () => {
+          if (item.open && item.children.length === 1) item.append(createTradeCard(trade, t));
+        };
+        container.append(item);
+      }
+      plot(rows);
+      if (!rows.length) container.textContent = t('trades-empty');
     }
 
     const applyAndRender = (opts = {}) => {
@@ -350,7 +426,8 @@ export async function init(params, i18n, context = {}) {
             if (!isActive()) return;
 
             if (offerResult.status === 'fulfilled') {
-                renderOfferSummary(offerResult.value, t);
+                offer = offerResult.value;
+                renderOfferSummary(offer, t);
             } else {
                 console.warn(offerResult.reason);
                 renderOfferSummary(null, t);
@@ -400,6 +477,7 @@ export async function init(params, i18n, context = {}) {
         });
     }
 
+    search.oninput = () => applyAndRender();
     const btnApply = document.getElementById('btn-apply-filter');
     if (btnApply) btnApply.addEventListener('click', applyFilterAndReload);
 
@@ -407,6 +485,7 @@ export async function init(params, i18n, context = {}) {
     if (btnClear) {
         btnClear.addEventListener('click', () => {
             if (isLoading) return;
+            search.value = '';
             document.getElementById('filter-amount').value = '';
             document.getElementById('filter-asset').value = '';
             applyAndRender();

@@ -19,6 +19,13 @@ function assetLabel(asset) {
 }
 
 export async function init(params, i18n) {
+    const root = document.querySelector('.market-view');
+    const get = id => root.querySelector('#' + id);
+    get('market-theme').onclick = () => {
+      const html = document.documentElement;
+      const dark = html.dataset.theme ? html.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+      html.dataset.theme = dark ? 'light' : 'dark';
+    };
     const { t } = i18n;
     const [offerId] = params;
 
@@ -104,14 +111,19 @@ export async function init(params, i18n) {
             const amount = data.amount || '—';
             const price = data.price || (data.price_r ? `${data.price_r.n}/${data.price_r.d}` : '—');
             
-            if (detailsEl) {
-                detailsEl.innerHTML = `
-                    <div>${t('selling-label')}: ${assetLabel(data.selling)}</div>
-                    <div>${t('buying-label')}: ${assetLabel(data.buying)}</div>
-                    <div>${t('amount-label')}: <span class="has-text-weight-semibold">${escapeHtml(amount)}</span></div>
-                    <div>${t('price-label')}: ${escapeHtml(price)}</div>
-                `;
-            }
+            const rate = data.price_r ? data.price_r.n / data.price_r.d : Number(data.price);
+            const sell = assetLabel(data.selling);
+            const buy = assetLabel(data.buying);
+            detailsEl.innerHTML = `
+              <div class="market-route">
+                <div><small>${t('remaining')}</small><strong>${escapeHtml(amount)}</strong>${sell}</div>
+                <span>→</span>
+                <div><small>${t('receive')}</small><strong>≈ ${(Number(amount) * rate).toFixed(7)}</strong>${buy}</div>
+              </div>
+              <p>1 ${sell} = ${escapeHtml(price)} ${buy}</p>
+              <p>1 ${buy} ≈ ${(1 / rate).toFixed(7)} ${sell}</p>`;
+            get('account-orders').href = '/account/' + encodeURIComponent(data.seller) + '/offers';
+            get('account-orders').hidden = false;
 
             if (rawJsonEl) rawJsonEl.textContent = JSON.stringify(data, null, 2);
 

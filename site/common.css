@@ -816,3 +816,101 @@ pre {
   .year-tabs button { font-size: .77rem; }
   .year-tabs small { display: block; }
 }
+
+/* Orders, operations and liquidity pools */
+.market-view {
+  background: var(--bulma-scheme-main-bis);
+  min-height: 80vh;
+  padding: 1.5rem 1rem;
+}
+.market-content { max-width: 940px; margin: auto; font-size: .9rem; overflow-wrap: anywhere; }
+.market-view [hidden] { display: none !important; }
+.market-view .box, .market-view #operations-container, .market-view #trades-container {
+  background: var(--bulma-scheme-main);
+  border: 1px solid var(--bulma-border);
+  border-radius: 15px;
+  box-shadow: none;
+}
+.market-view h2 { font-size: 1rem; font-weight: 600; }
+.market-view h3 { padding: .65rem 1rem; font-size: .8rem; background: var(--bulma-scheme-main-bis); font-weight: 600; }
+.market-view .level-left, .market-view .level-left > div { min-width: 0; flex-shrink: 1; }
+.market-line, .market-tools, .market-tabs, .market-view summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .75rem;
+}
+.market-line, .market-view summary { justify-content: space-between; }
+.market-row, .market-view summary { padding: .9rem .4rem; }
+.market-row + .market-row, .market-view details + details { border-top: 1px solid var(--bulma-border); }
+.market-view summary { cursor: pointer; font-weight: 600; }
+.market-view summary::after { content: '⌄'; }
+.market-view details[open] > summary::after { transform: rotate(180deg); }
+.market-view summary strong { margin-left: auto; text-align: right; }
+.market-view summary small, .market-row small, .market-view td small { display: block; font-weight: 400; color: var(--bulma-text); }
+.market-row:hover, .market-view summary:hover { background: var(--bulma-scheme-main-bis); }
+.market-view .market-tools { margin: 1rem 0; }
+.market-tools input { flex: 1 1 14rem; min-width: 0; }
+.market-tabs { border-bottom: 1px solid var(--bulma-border); margin: .5rem 0; }
+.market-tabs button { padding: .6rem 0; font-weight: 600; border-bottom: 3px solid transparent; }
+.market-tabs [aria-pressed=true] { color: var(--bulma-primary-on-scheme); border-color: var(--bulma-primary); }
+.market-stats, .market-route, .pool-view #reserves {
+  display: grid;
+  gap: .75rem;
+  margin: 1rem 0;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+}
+.market-route { grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: center; }
+.market-route > span { font-size: 1.5rem; color: var(--bulma-primary-on-scheme); }
+.market-stats > *, .market-route > div, .pool-view #reserves li:nth-child(-n+2) {
+  background: var(--bulma-scheme-main-bis);
+  border-radius: .7rem;
+  padding: 1rem;
+}
+.market-stats strong, .market-route strong, .pool-view .market-stats [id], .pool-view #reserves div span {
+  display: block;
+  font-size: clamp(1rem,2vw,1.35rem);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.market-route > div:last-child strong { color: var(--bulma-primary-on-scheme); }
+.market-failed strong { color: var(--bulma-danger-on-scheme) !important; text-decoration: line-through; }
+.pool-view #reserves { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.pool-view #reserves li:nth-child(n+3) { grid-column: 1/-1; margin: 0 !important; }
+.pool-view #reserves li:first-child { border-bottom: 4px solid #00b69c; }
+.pool-view #reserves li:nth-child(2) { border-bottom: 4px solid #5388e9; }
+.pool-view progress { accent-color: #00b69c; max-width: 100%; }
+.market-view #operations-container, .market-view #trades-container { padding: .8rem; }
+.market-view pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.market-view #execution svg { width: 100%; display: block; }
+.market-view #trade-readout { font-variant-numeric: tabular-nums; min-height: 1.5rem; }
+.market-cursor::after { content: ''; position: absolute; inset: 0 auto 0 var(--x); border-left: 1px dashed currentColor; pointer-events: none; }
+@media (max-width: 600px) {
+  .market-view { padding: 1rem .6rem; }
+  .market-view .box { padding: .85rem; }
+  .market-stats { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .market-stats > :first-child { grid-column: 1/-1; }
+  .market-stats > *, .market-route > div { padding: .65rem; }
+  .market-route, .market-tabs { gap: .4rem; font-size: .8rem; }
+  .market-view .level.is-mobile { flex-wrap: wrap; gap: .7rem; }
+  .market-view .buttons { flex-wrap: wrap; }
+  .market-view .market-tools input { flex-basis: 100%; }
+  .market-view .table { table-layout: fixed; }
+}
+.pool-charts-view .columns { margin-inline: 0; }
+.pool-charts-view .column { min-width: 0; padding-inline: 0; }
+.pool-charts-view canvas { touch-action: pan-y; }
+@media (min-width: 769px) {
+  .pool-charts-view .column:first-child { padding-right: .5rem; }
+  .pool-charts-view .column:last-child { padding-left: .5rem; }
+}
+
+.market-view #market-theme { min-width: 2.25rem; min-height: 2.25rem; }
+.market-view #records summary > span { min-width: 0; flex: 1; }
+.market-view #records summary .tag { white-space: normal; height: auto; }
+.market-view #records details { padding: 0 .35rem; }
+.market-view #records pre { max-height: 22rem; }
+.market-view #ratio { height: .55rem; border-radius: 1rem; background: var(--bulma-danger); overflow: hidden; }
+.market-view #ratio > div { height: 100%; background: var(--bulma-primary); }
+.market-view .missing-code { font-size: 5rem; font-weight: 800; color: var(--bulma-primary-on-scheme); }
+.market-view #recovery { max-width: 34rem; margin: 1.5rem auto; }

@@ -33,5 +33,13 @@
   "error-load-ops": "Failed to load trades",
   "error-load-more": "Failed to load more trades",
   "error-apply-filter": "Failed to filter trades",
-  "error-unknown": "Unknown error"
+  "error-unknown": "Unknown error",
+  "loaded": "Matching trades in loaded history",
+  "sold": "Sold",
+  "count": "Trades",
+  "weighted": "Weighted average price",
+  "cumulative": "Cumulative sales by trade",
+  "unknown-side": "No consistent direction for totals",
+  "search": "Account or trade ID",
+  "theme": "Switch theme"
 }

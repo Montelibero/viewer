@@ -33,6 +33,13 @@ function formatDate(isoStr) {
 }
 
 export async function init(params, i18n, context = {}) {
+    const root = document.querySelector('.market-view');
+    const get = id => root.querySelector('#' + id);
+    get('market-theme').onclick = () => {
+      const html = document.documentElement;
+      const dark = html.dataset.theme ? html.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+      html.dataset.theme = dark ? 'light' : 'dark';
+    };
     const { t } = i18n;
     const [accountId] = params;
     const isActive = () => !context.signal?.aborted;
@@ -46,13 +53,14 @@ export async function init(params, i18n, context = {}) {
     const tbody = document.getElementById('offers-tbody');
     const emptyMsg = document.getElementById('offers-empty-msg');
     const loadMoreBtn = document.getElementById('btn-load-more');
-    const table = document.getElementById('offers-table');
+    const query = get('market-search');
 
     if (accountIdEl) {
         accountIdEl.innerHTML = '';
         const a = document.createElement('a');
         a.href = `/account/${encodeURIComponent(accountId)}`;
-        a.textContent = accountId;
+        a.title = accountId;
+        a.textContent = shorten(accountId);
         accountIdEl.appendChild(a);
     }
 
@@ -111,38 +119,10 @@ export async function init(params, i18n, context = {}) {
         return data?._embedded?.records || [];
     }
 
-    // Sorting Logic
-    function handleSort(column) {
-        if (currentSort.column === column) {
-            // Toggle direction
-            currentSort.direction = currentSort.direction === 'asc' ? 'desc' : 'asc';
-        } else {
-            currentSort.column = column;
-            currentSort.direction = 'asc'; // Default new sort to asc
-        }
-        updateSortIcons();
-        renderOffers();
-    }
-
-    function updateSortIcons() {
-        const headers = table.querySelectorAll('th[data-sort]');
-        headers.forEach(th => {
-            const iconSpan = th.querySelector('.icon');
-            const icon = th.querySelector('i');
-            if (th.dataset.sort === currentSort.column) {
-                iconSpan.classList.remove('is-hidden');
-                icon.className = currentSort.direction === 'asc' ? 'fas fa-sort-up' : 'fas fa-sort-down';
-            } else {
-                iconSpan.classList.add('is-hidden');
-                icon.className = 'fas fa-sort';
-            }
-        });
-    }
-
     function getSortValue(offer, column) {
         switch (column) {
             case 'id':
-                return parseInt(offer.id, 10);
+                return BigInt(offer.id);
             case 'sell_amount':
                 // Sort by amount
                 return parseFloat(offer.amount);
@@ -166,58 +146,67 @@ export async function init(params, i18n, context = {}) {
         }
     }
 
+    const assetKey = asset => asset.asset_issuer ? asset.asset_code + ':' + asset.asset_issuer : 'native';
+    const pairKey = offer => [assetKey(offer.selling), assetKey(offer.buying)].sort().join('/');
+    const label = asset => assetLabel(asset) + (asset.asset_issuer ? ' · ' + escapeHtml(shorten(asset.asset_issuer)) : '');
+
     function renderOffers() {
-        if (!tbody) return;
-        tbody.innerHTML = '';
-
-        if (!offers.length) {
-            table.classList.add('is-hidden');
-            if (emptyMsg) emptyMsg.classList.remove('is-hidden');
-            return;
+      tbody.replaceChildren();
+      const term = query.value.trim().toLowerCase();
+      const list = offers.filter(o => (o.id + ' ' + pairKey(o).replace('native', 'XLM')).toLowerCase().includes(term));
+      emptyMsg.classList.toggle('is-hidden', list.length > 0);
+      const totals = new Map();
+      const assets = new Set();
+      const pairs = new Set();
+      for (const offer of list) {
+        const key = assetKey(offer.selling);
+        assets.add(key).add(assetKey(offer.buying));
+        pairs.add(pairKey(offer));
+        const total = totals.get(key) || { asset: offer.selling, units: 0n };
+        const [whole, fraction = ''] = offer.amount.split('.');
+        total.units += BigInt(whole + fraction.padEnd(7, '0'));
+        totals.set(key, total);
+      }
+      get('m-orders').textContent = list.length;
+      get('m-assets').textContent = assets.size;
+      get('m-pairs').textContent = pairs.size;
+      get('offer-totals').replaceChildren();
+      for (const { asset, units } of totals.values()) {
+        const line = document.createElement('div');
+        line.className = 'market-line market-row';
+        const digits = units.toString().padStart(8, '0');
+        line.innerHTML = '<span>' + label(asset) + '</span><strong>' + digits.slice(0,-7) + '.' + digits.slice(-7) + '</strong>';
+        get('offer-totals').append(line);
+      }
+      const { column, direction } = currentSort;
+      const key = o => column ? getSortValue(o, column) : pairKey(o);
+      list.sort((a, b) => {
+        const x = key(a);
+        const y = key(b);
+        return (x < y ? -1 : x > y ? 1 : 0) * (direction === 'asc' ? 1 : -1);
+      });
+      let previous;
+      for (const offer of list) {
+        if (!column && previous !== pairKey(offer)) {
+          previous = pairKey(offer);
+          const heading = document.createElement('h3');
+          heading.innerHTML = label(offer.selling) + ' / ' + label(offer.buying);
+          tbody.append(heading);
         }
-
-        table.classList.remove('is-hidden');
-        if (emptyMsg) emptyMsg.classList.add('is-hidden');
-
-        // Apply Sort
-        let displayList = [...offers];
-        if (currentSort.column) {
-            displayList.sort((a, b) => {
-                const valA = getSortValue(a, currentSort.column);
-                const valB = getSortValue(b, currentSort.column);
-                if (valA < valB) return currentSort.direction === 'asc' ? -1 : 1;
-                if (valA > valB) return currentSort.direction === 'asc' ? 1 : -1;
-                return 0;
-            });
-        }
-
-        displayList.forEach(offer => {
-            const tr = document.createElement('tr');
-
-            // Calculations
-            const amountSelling = parseFloat(offer.amount);
-            const price = parseFloat(offer.price);
-            const amountBuying = amountSelling * price;
-            const invPrice = 1 / price;
-
-            const buyingAssetLabel = assetLabel(offer.buying);
-            const sellingAssetLabel = assetLabel(offer.selling);
-
-            tr.innerHTML = `
-                <td><a href="/offer/${encodeURIComponent(offer.id)}">${escapeHtml(offer.id)}</a></td>
-
-                <td><span class="has-text-weight-medium">${escapeHtml(offer.amount)}</span></td>
-                <td><small>${sellingAssetLabel}</small></td>
-
-                <td><span class="has-text-weight-medium">${amountBuying.toFixed(7).replace(/\.?0+$/, '')}</span></td>
-                <td><small>${buyingAssetLabel}</small></td>
-
-                <td>${escapeHtml(price)}</td>
-                <td>${invPrice.toFixed(7).replace(/\.?0+$/, '')}</td>
-                <td class="is-size-7">${escapeHtml(formatDate(offer.last_modified_time))}</td>
-            `;
-            tbody.appendChild(tr);
-        });
+        const row = document.createElement('a');
+        row.className = 'market-line market-row';
+        row.href = '/offer/' + encodeURIComponent(offer.id);
+        const price = Number(offer.price);
+        const sell = getAssetCode(offer.selling);
+        const buy = getAssetCode(offer.buying);
+        row.innerHTML = '<span><b></b><small></small></span><span class="has-text-right"><b></b><small></small></span>';
+        row.firstChild.firstChild.textContent = offer.amount + ' ' + sell + ' → ≈ ' + (Number(offer.amount) * price).toFixed(7) + ' ' + buy;
+        row.firstChild.lastChild.textContent = '#' + offer.id + ' · ' + formatDate(offer.last_modified_time);
+        row.lastChild.firstChild.textContent = offer.price + ' ' + buy + '/' + sell;
+        row.lastChild.lastChild.textContent = (1 / price).toFixed(7) + ' ' + sell + '/' + buy;
+        row.title = pairKey(offer);
+        tbody.append(row);
+      }
     }
 
     const loadBatch = async (opts = {}) => {
@@ -261,16 +250,16 @@ export async function init(params, i18n, context = {}) {
         });
     }
 
-    // Init Sort Listeners
-    if (table) {
-        const headers = table.querySelectorAll('th[data-sort]');
-        headers.forEach(th => {
-            th.addEventListener('click', () => {
-                const col = th.dataset.sort;
-                handleSort(col);
-            });
-        });
-    }
+    query.oninput = renderOffers;
+    get('offer-sort').onchange = event => {
+      currentSort.column = event.target.value;
+      renderOffers();
+    };
+    get('sort-order').onclick = event => {
+      currentSort.direction = currentSort.direction === 'asc' ? 'desc' : 'asc';
+      event.currentTarget.textContent = currentSort.direction === 'asc' ? '↑' : '↓';
+      renderOffers();
+    };
 
     if (!accountId) {
         showError('error-no-account-id');

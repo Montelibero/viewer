@@ -17,5 +17,10 @@
   "price-label": "Precio",
   "error-no-offer-id": "No se pudo obtener el ID de la oferta de la URL.",
   "error-load-offer": "No se pudo cargar la oferta",
-  "error-unknown": "Error desconocido"
+  "error-unknown": "Error desconocido",
+  "remaining": "Pendiente de venta",
+  "receive": "Si se ejecuta por completo",
+  "orders": "Órdenes del vendedor",
+  "theme": "Cambiar tema",
+  "link-trades": "Historial de operaciones"
 }

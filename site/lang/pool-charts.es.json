@@ -8,5 +8,18 @@
   "error-title": "Error",
   "back-button": "Volver al pool",
   "load-more-button": "Cargar más (7 días)",
-  "no-more-data": "Fin del historial"
+  "no-more-data": "Fin del historial",
+  "loaded": "Datos cargados",
+  "week": "7 días",
+  "month": "30 días",
+  "quarter": "90 días",
+  "last": "Último precio",
+  "volume": "Volumen",
+  "traders": "Operadores únicos",
+  "count": "Operaciones",
+  "empty": "Sin operaciones en este período",
+  "failed": "No se pudieron cargar las operaciones",
+  "partial": "Período cargado parcialmente",
+  "theme": "Cambiar tema",
+  "log-scale": "Escala logarítmica"
 }

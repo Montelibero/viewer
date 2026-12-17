@@ -13,7 +13,14 @@ async function loadChartJs() {
     });
 }
 
-export async function init(params, i18n) {
+export async function init(params, i18n, { signal } = {}) {
+    const root = document.querySelector('.market-view');
+    const get = id => root.querySelector('#' + id);
+    get('market-theme').onclick = () => {
+      const html = document.documentElement;
+      const dark = html.dataset.theme ? html.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+      html.dataset.theme = dark ? 'light' : 'dark';
+    };
     const { t } = i18n;
     const [poolId] = params;
 
@@ -34,6 +41,16 @@ export async function init(params, i18n) {
     const allTrades = []; // Stores trades in chronological order (Oldest -> Newest) after processing
     let nextUrl = `${horizonBase}/liquidity_pools/${poolId}/trades?limit=200&order=desc`;
     let oldestLoadedTime = new Date();
+
+    let days = 0;
+    let busy = false;
+    const buttons = root.querySelectorAll('[data-days]');
+    for (const button of buttons) {
+      button.onclick = () => {
+        days = Number(button.dataset.days);
+        updateCharts();
+      };
+    }
 
     // Chart instances
     let priceChart = null;
@@ -58,6 +75,11 @@ export async function init(params, i18n) {
         return;
     }
 
+    if (signal?.aborted) return;
+    signal?.addEventListener('abort', () => {
+      for (const chart of [priceChart, volumeChart, tradersChart, avgSizeChart]) chart?.destroy();
+    }, { once: true });
+
     // Identify user account (non-pool participant)
     function getUserAccount(trade) {
         // For LP trades:
@@ -72,16 +94,18 @@ export async function init(params, i18n) {
 
     // Fetch Logic
     async function loadMoreData() {
-        if (!nextUrl) return;
+        if (!nextUrl || busy) return;
+        busy = true;
+        errorBox.classList.add('is-hidden');
 
         loadMoreBtn.classList.add('is-loading');
 
         const targetTime = new Date(oldestLoadedTime.getTime() - 7 * 24 * 60 * 60 * 1000);
-        let fetchedAny = false;
+
 
         try {
             while (nextUrl) {
-                const res = await fetch(nextUrl);
+                const res = await fetch(nextUrl, { signal });
                 if (!res.ok) throw new Error('Failed to load trades');
                 const data = await res.json();
                 const records = data._embedded?.records || [];
@@ -92,7 +116,7 @@ export async function init(params, i18n) {
                 }
 
                 allTrades.push(...records);
-                fetchedAny = true;
+
 
                 const lastRecord = records[records.length - 1];
                 const lastDate = new Date(lastRecord.ledger_close_time);
@@ -108,7 +132,9 @@ export async function init(params, i18n) {
                 }
             }
 
-            if (fetchedAny) updateCharts();
+            if (signal?.aborted) return;
+            chartsContainer.classList.remove('is-hidden');
+            updateCharts();
 
             if (!nextUrl) {
                 loadMoreBtn.setAttribute('disabled', 'true');
@@ -117,8 +143,10 @@ export async function init(params, i18n) {
 
         } catch (e) {
             console.error(e);
-            showError(e.message);
+            if (signal?.aborted) return;
+            showError(t('failed'));
         } finally {
+            busy = false;
             loadMoreBtn.classList.remove('is-loading');
             loader.classList.add('is-hidden');
             chartsContainer.classList.remove('is-hidden');
@@ -126,26 +154,28 @@ export async function init(params, i18n) {
     }
 
     function updateCharts() {
-        if (allTrades.length === 0) {
-            errorMessage.textContent = 'No trades found.';
-            errorBox.classList.remove('is-hidden');
-            return;
+        for (const button of buttons) button.setAttribute('aria-pressed', String(+button.dataset.days === days));
+        const start = days ? Date.now() - days * 86400000 : 0;
+        const chronTrades = allTrades.filter(trade => Date.parse(trade.ledger_close_time) >= start).reverse();
+        get('trade-readout').textContent = '';
+        get('pool-range').textContent = t('empty');
+        for (const canvas of root.querySelectorAll('canvas')) canvas.closest('.box').hidden = !chronTrades.length;
+        if (!chronTrades.length) {
+          for (const key of ['last', 'volume', 'traders']) get('m-' + key).textContent = '—';
+          return;
         }
-
-        // Prepare data: Reverse to be Chronological (Oldest -> Newest)
-        const chronTrades = [...allTrades].reverse();
 
         // Data for Price/Volume (per trade)
         const labels = chronTrades.map(t => {
             const d = new Date(t.ledger_close_time);
-            const day = String(d.getDate()).padStart(2, '0');
-            const month = String(d.getMonth() + 1).padStart(2, '0');
-            const hours = String(d.getHours()).padStart(2, '0');
-            const mins = String(d.getMinutes()).padStart(2, '0');
+            const day = String(d.getUTCDate()).padStart(2, '0');
+            const month = String(d.getUTCMonth() + 1).padStart(2, '0');
+            const hours = String(d.getUTCHours()).padStart(2, '0');
+            const mins = String(d.getUTCMinutes()).padStart(2, '0');
             return `${day}.${month} ${hours}:${mins}`;
         });
 
-        const sample = allTrades[0];
+        const sample = chronTrades.at(-1);
         const baseCode = sample.base_asset_code || 'XLM';
         const counterCode = sample.counter_asset_code || 'XLM';
 
@@ -172,6 +202,17 @@ export async function init(params, i18n) {
         const dailyLabels = Object.keys(dailyStats).sort();
         const dataUniqueTraders = dailyLabels.map(k => dailyStats[k].traders.size);
         const dataAvgSize = dailyLabels.map(k => dailyStats[k].volume / dailyStats[k].count);
+
+        const number = new Intl.NumberFormat(i18n.lang(), { maximumFractionDigits: 7 });
+        get('pool-pair').textContent = baseCode + ' / ' + counterCode;
+        get('m-last').textContent = number.format(dataPrice.at(-1)) + ' ' + counterCode;
+        get('m-volume').textContent = number.format(dataVolume.reduce((a, b) => a + b, 0)) + ' ' + baseCode;
+        get('m-traders').textContent = new Set(chronTrades.map(getUserAccount).filter(Boolean)).size;
+        get('pool-range').textContent = dailyLabels[0] + ' — ' + dailyLabels.at(-1) + ' UTC · ' + t('count') + ' ' + chronTrades.length;
+        const low = dataPrice.reduce((a, b) => Math.min(a, b));
+        const high = dataPrice.reduce((a, b) => Math.max(a, b));
+        get('pool-range').textContent += ' · ' + t('chart-price') + ' ' + number.format(low) + ' – ' + number.format(high) + ' ' + counterCode;
+        if (nextUrl && days && oldestLoadedTime.getTime() > start) get('pool-range').textContent += ' · ' + t('partial');
 
         // --- RENDER ---
 
@@ -212,7 +253,7 @@ export async function init(params, i18n) {
                 data: {
                     labels: labels,
                     datasets: [{
-                        label: `Volume (${baseCode})`,
+                        label: `${t('chart-volume')} (${baseCode})`,
                         data: dataVolume,
                         backgroundColor: 'rgba(54, 162, 235, 0.5)'
                     }]
@@ -283,6 +324,39 @@ export async function init(params, i18n) {
             avgSizeChart.data.datasets[0].data = dataAvgSize;
             avgSizeChart.data.datasets[0].label = `${t('chart-avg-size')} (${baseCode})`;
             avgSizeChart.update();
+        }
+
+        // Price and volume use trade indices. The other panels aggregate by UTC day.
+        const charts = [priceChart, volumeChart, tradersChart, avgSizeChart];
+        const firstTrade = new Map();
+        const dayIndex = new Map(dailyLabels.map((key, i) => [key, i]));
+        const dates = chronTrades.map((trade, i) => {
+          const key = trade.ledger_close_time.slice(0, 10);
+          if (!firstTrade.has(key)) firstTrade.set(key, i);
+          return key;
+        });
+        for (const chart of charts) {
+          chart.canvas.parentElement.classList.remove('market-cursor');
+          const daily = chart === tradersChart || chart === avgSizeChart;
+          chart.canvas.onpointermove = chart.canvas.onpointerdown = event => {
+            const x = event.clientX - chart.canvas.getBoundingClientRect().left;
+            const index = chart.scales.x.getValueForPixel(x);
+            const key = daily ? dailyLabels[index] : dates[index];
+            if (!key) return;
+            const trade = daily ? firstTrade.get(key) : index;
+            const day = dayIndex.get(key);
+            get('trade-readout').textContent = daily
+              ? key + ' UTC · ' + t('traders') + ' ' + dataUniqueTraders[day] + ' · ' + t('chart-avg-size') + ' ' + number.format(dataAvgSize[day]) + ' ' + baseCode
+              : labels[trade] + ' · ' + number.format(dataPrice[trade]) + ' ' + counterCode + ' · ' + number.format(dataVolume[trade]) + ' ' + baseCode;
+            charts.forEach((target, i) => {
+              const frame = target.canvas.parentElement;
+              frame.classList.add('market-cursor');
+              frame.style.setProperty('--x', target.scales.x.getPixelForValue(i < 2 ? trade : day) + 'px');
+            });
+          };
+          chart.canvas.onpointerleave = () => {
+            for (const target of charts) target.canvas.parentElement.classList.remove('market-cursor');
+          };
         }
     }
 

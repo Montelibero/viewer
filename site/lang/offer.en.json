@@ -19,5 +19,9 @@
   "price-label": "Price",
   "error-no-offer-id": "Could not detect offer ID from URL.",
   "error-load-offer": "Failed to load offer",
-  "error-unknown": "Unknown error"
+  "error-unknown": "Unknown error",
+  "remaining": "Remaining to sell",
+  "receive": "If fully filled",
+  "orders": "Seller orders",
+  "theme": "Switch theme"
 }

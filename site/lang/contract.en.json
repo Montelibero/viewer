@@ -5,6 +5,21 @@
   "status-loading": "Loading...",
   "link-stellar-lab": "Stellar Lab",
   "link-stellar-expert": "Stellar Expert",
-  "link-operations": "Operations",
-  "link-state": "State"
+  "link-operations": "Events",
+  "link-state": "State",
+  "theme": "Toggle theme",
+  "copy": "Copy",
+  "manual": "Copy selection",
+  "name": "Name",
+  "symbol": "Symbol",
+  "admin": "Admin",
+  "issuer": "Issuer",
+  "wrapped": "Wrapped asset",
+  "token": "Token details",
+  "storage": "Instance storage",
+  "key": "Key",
+  "value": "Value",
+  "type": "Type",
+  "decimals": "Decimals",
+  "modified": "Last modified ledger"
 }

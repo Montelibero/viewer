@@ -1,146 +1,88 @@
-import { shorten, getHorizonURL, setPageTitle } from '../common.js';
+import { getHorizonURL, setPageTitle } from '../common.js';
+import { element, filters, link, setup } from './explorer-ui.js';
 
-export async function init(params, i18n) {
-    const { t } = i18n;
-    const [ledgerSeq] = params;
-    const horizonBase = getHorizonURL();
+export async function init([seq], { t }, { signal } = {}) {
+  const get = setup(t);
+  const base = getHorizonURL().replace(/\/$/, '') + '/ledgers/' + seq;
+  const groups = { success: t('status_success'), failed: t('status_failed') };
+  const render = filters(get, t, groups);
+  const rows = [];
+  const more = get('more');
+  let cursor = '';
+  let total;
+  setPageTitle(t('title') + ' ' + seq);
+  get('seq').textContent = seq;
+  if (+seq > 1) get('prev').href = '/ledger/' + (+seq - 1);
+  else get('prev').hidden = true;
+  get('next').href = '/ledger/' + (+seq + 1);
 
-    setPageTitle('Ledger ' + ledgerSeq);
+  function header(data) {
+    get('time').textContent = new Date(data.closed_at).toUTCString();
+    get('protocol').textContent = data.protocol_version;
+    get('ops').textContent = data.operation_count;
+    get('fee').textContent = data.base_fee_in_stroops + ' stroops';
+    get('ledger-hash').textContent = data.hash;
+    get('copy-id').disabled = !data.hash;
+    get('previous-hash').textContent = data.prev_hash || '—';
+    if (data.prev_hash && +seq > 1) get('previous-hash').href = get('prev').href;
+    const ok = Number(data.successful_transaction_count);
+    const failed = Number(data.failed_transaction_count);
+    if (!Number.isFinite(ok + failed)) return;
+    total = ok + failed;
+    get('total').textContent = total;
+    if (!total) return;
+    const percent = ok / total * 100;
+    get('ratio').hidden = false;
+    get('ratio').firstElementChild.style.width = percent + '%';
+    get('counts').append(
+      element('b', groups.success + ' · ' + ok + ' (' + +percent.toFixed(2) + '%)', 'has-text-primary'),
+      element('span', groups.failed + ' · ' + failed, 'has-text-danger')
+    );
+  }
 
-    // DOM Elements
-    const seqEl = document.getElementById('ledger-seq');
-    const timeEl = document.getElementById('ledger-time');
-    const protocolEl = document.getElementById('ledger-protocol');
-    const opsEl = document.getElementById('ledger-ops');
-    const feeEl = document.getElementById('ledger-fee');
-    const hashEl = document.getElementById('ledger-hash');
-    const prevEl = document.getElementById('ledger-prev');
-    const errorBox = document.getElementById('error-box');
-    const errorText = document.getElementById('error-text');
-    const txListEl = document.getElementById('tx-list');
-    const noTxMsg = document.getElementById('no-tx-msg');
+  function row(tx) {
+    const group = tx.successful ? 'success' : 'failed';
+    const node = element('div', '', 'market-line market-row');
+    node.append(element('span', groups[group], 'tag is-light ' + (tx.successful ? 'is-success' : 'is-danger')),
+      link('tx', tx.hash), link('account', tx.source_account),
+      element('small', t('tx_ops') + ' · ' + tx.operation_count + ' / ' + tx.fee_charged + ' stroops'));
+    return { node, group, search: [tx.hash, tx.source_account, tx.fee_account].join(' ').toLowerCase() };
+  }
 
-    if (seqEl) seqEl.textContent = ledgerSeq;
-
-    function showError(msg) {
-        if (errorBox) {
-            errorBox.classList.remove('is-hidden');
-            errorText.textContent = msg;
-        }
+  async function load() {
+    more.disabled = true;
+    get('loader').hidden = false;
+    get('error-text').hidden = true;
+    try {
+      const url = base + '/transactions?limit=200&order=desc&include_failed=true' + cursor;
+      const res = await fetch(url, { signal });
+      if (!res.ok) throw new Error('Horizon ' + res.status);
+      const records = (await res.json())._embedded?.records || [];
+      rows.push(...records.map(row));
+      render(rows);
+      const token = records.at(-1)?.paging_token;
+      const next = '&cursor=' + encodeURIComponent(token);
+      more.hidden = !token || next === cursor || records.length < 200 || rows.length >= total;
+      cursor = next;
+      if (total === undefined && more.hidden) get('total').textContent = rows.length;
+    } catch (e) {
+      get('error-text').textContent = t('loadError') + ' · ' + e.message;
+      get('error-text').hidden = false;
+      more.hidden = false;
+    } finally {
+      get('loader').hidden = true;
+      more.disabled = false;
     }
-
-    async function loadLedger() {
-        try {
-            const url = `${horizonBase}/ledgers/${ledgerSeq}`;
-            const res = await fetch(url);
-            if (!res.ok) {
-                if (res.status === 404) throw new Error(t('not_found'));
-                throw new Error(`Horizon error: ${res.status}`);
-            }
-            const data = await res.json();
-            renderLedger(data);
-
-            // Load transactions
-            loadTransactions(data);
-        } catch (e) {
-            console.error(e);
-            showError(e.message);
-        }
-    }
-
-    function renderLedger(data) {
-        if (timeEl) timeEl.textContent = new Date(data.closed_at).toLocaleString();
-        if (protocolEl) protocolEl.textContent = data.protocol_version;
-        if (opsEl) opsEl.textContent = data.operation_count;
-        if (feeEl) feeEl.textContent = data.base_fee_in_stroops;
-        if (hashEl) hashEl.textContent = data.hash;
-
-        if (prevEl) {
-            const prevSeq = parseInt(ledgerSeq) - 1;
-
-            if (data.prev_hash) {
-                prevEl.textContent = data.prev_hash;
-                if (prevSeq > 0) {
-                    prevEl.href = `/ledger/${prevSeq}`;
-                } else {
-                    prevEl.removeAttribute('href');
-                }
-            } else {
-                prevEl.textContent = '-';
-                prevEl.removeAttribute('href');
-            }
-        }
-    }
-
-    async function loadTransactions(ledgerData) {
-        // Use the link provided in the resource if available, or construct standard one
-        // Standard: /ledgers/{seq}/transactions
-        const url = `${horizonBase}/ledgers/${ledgerSeq}/transactions?limit=200&order=desc`;
-
-        try {
-            const res = await fetch(url);
-            if (!res.ok) throw new Error('Failed to load transactions');
-            const data = await res.json();
-            const records = data._embedded?.records || [];
-
-            renderTransactions(records);
-        } catch (e) {
-            console.error(e);
-            // Don't block the UI, just show empty or error in console
-        }
-    }
-
-    function renderTransactions(txs) {
-        txListEl.innerHTML = '';
-        if (txs.length === 0) {
-            noTxMsg.classList.remove('is-hidden');
-            return;
-        }
-
-        txs.forEach(tx => {
-            const row = document.createElement('tr');
-
-            // Hash
-            const tdHash = document.createElement('td');
-            const link = document.createElement('a');
-            link.href = `/tx/${tx.hash}`;
-            link.className = 'is-mono';
-            link.textContent = shorten(tx.hash);
-            tdHash.appendChild(link);
-
-            // Source
-            const tdSource = document.createElement('td');
-            const sourceLink = document.createElement('a');
-            sourceLink.href = `/account/${tx.source_account}`;
-            sourceLink.className = 'is-mono';
-            sourceLink.textContent = shorten(tx.source_account);
-            tdSource.appendChild(sourceLink);
-
-            // Ops
-            const tdOps = document.createElement('td');
-            tdOps.textContent = tx.operation_count;
-
-            // Status
-            const tdStatus = document.createElement('td');
-            if (tx.successful) {
-                tdStatus.innerHTML = `<span class="tag is-success is-light">${t('status_success')}</span>`;
-            } else {
-                tdStatus.innerHTML = `<span class="tag is-danger is-light">${t('status_failed')}</span>`;
-            }
-
-            row.appendChild(tdHash);
-            row.appendChild(tdSource);
-            row.appendChild(tdOps);
-            row.appendChild(tdStatus);
-
-            txListEl.appendChild(row);
-        });
-    }
-
-    // Apply static translations
-    document.querySelectorAll('[data-i18n]').forEach(el => {
-        el.textContent = t(el.dataset.i18n);
-    });
-
-    loadLedger();
+  }
+  more.onclick = load;
+  try {
+    const res = await fetch(base, { signal });
+    if (!res.ok) throw new Error(res.status === 404 ? t('not_found') : 'Horizon ' + res.status);
+    header(await res.json());
+    load();
+  } catch (e) {
+    get('loader').hidden = true;
+    get('error-text').textContent = e.message;
+    get('error-text').hidden = false;
+  }
 }

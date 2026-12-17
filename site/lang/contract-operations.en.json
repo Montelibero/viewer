@@ -18,5 +18,15 @@
   "expert-th-date": "Date",
   "expert-th-initiator": "Initiator",
   "expert-th-topic": "Event",
-  "error-load-expert": "Failed to load history"
+  "error-load-expert": "Failed to load history",
+  "theme": "Toggle theme",
+  "copy": "Copy",
+  "manual": "Copy selection",
+  "all": "All",
+  "none": "No matching records",
+  "btn-load-more": "Load more",
+  "fresh": "Recent · RPC",
+  "archive": "Archive · Stellar Expert",
+  "loaded": "Loaded events",
+  "search": "Address, event or hash"
 }

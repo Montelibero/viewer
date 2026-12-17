@@ -1,8 +1,9 @@
-<section class="section">
-  <div class="container">
+<section class="market-view operation-view">
+  <div class="market-content">
 
-    <div class="mb-4">
+    <div class="market-line mb-4">
       <a class="button is-small is-light" href="/" data-i18n="back-home">На главную</a>
+      <button id="market-theme" data-i18n-aria-label="theme">◐</button>
     </div>
 
     <!-- HEADER -->
@@ -19,6 +20,7 @@
         </div>
       </div>
 
+      <div id="op-route" hidden></div>
       <p class="is-mono is-size-7" id="op-id">—</p>
       <p class="is-size-7" id="op-created">—</p>
       <p class="is-size-7"><span data-i18n="source-label">Источник:</span> <span id="op-source">—</span></p>
@@ -43,11 +45,9 @@
       <div id="op-details" class="is-size-7"></div>
     </div>
 
-    <!-- RAW JSON -->
-    <div class="box" id="op-json-box">
-      <p class="title is-6" data-i18n="json-title">JSON</p>
+    <details class="box" id="op-json-box">
+      <summary data-i18n="json-title"></summary>
       <pre id="op-json" class="is-size-7"></pre>
-    </div>
-
+    </details>
   </div>
 </section>

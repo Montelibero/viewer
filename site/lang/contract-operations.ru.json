@@ -18,5 +18,15 @@
   "expert-th-date": "Дата",
   "expert-th-initiator": "Источник",
   "expert-th-topic": "Событие",
-  "error-load-expert": "Не удалось загрузить историю"
+  "error-load-expert": "Не удалось загрузить историю",
+  "theme": "Сменить тему",
+  "copy": "Копировать",
+  "manual": "Скопируйте выделенное",
+  "all": "Все",
+  "none": "Нет подходящих записей",
+  "btn-load-more": "Загрузить ещё",
+  "fresh": "Свежие · RPC",
+  "archive": "Архив · Stellar Expert",
+  "loaded": "Загруженные события",
+  "search": "Адрес, событие или хеш"
 }

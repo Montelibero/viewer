@@ -24,5 +24,12 @@
   "error-load-more": "Failed to load more",
   "error-apply-filter": "Failed to apply filter",
   "error-unknown": "Unknown error",
-  "csv-header": "Transaction hash,Date,Operation,From,Token,Amount,To,Token 2,Amount 2,Successful"
+  "csv-header": "Transaction hash,Date,Operation,From,Token,Amount,To,Token 2,Amount 2,Successful",
+  "all": "All",
+  "swap": "Swaps",
+  "deposit": "Deposits",
+  "withdraw": "Withdrawals",
+  "other": "Other",
+  "search": "Asset, address or memo",
+  "theme": "Switch theme"
 }

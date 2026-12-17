@@ -1,6 +1,6 @@
 {
   "back-home": "Inicio",
-  "header-title": "Ofertas de la cuenta",
+  "header-title": "Órdenes abiertas",
   "status-loading": "Cargando…",
   "status-ok": "Éxito",
   "status-error": "Error",
@@ -17,5 +17,21 @@
   "offer-label": "Offer #",
   "error-no-account-id": "No se pudo obtener accountId de la URL.",
   "error-load-offers": "No se pudieron cargar las ofertas",
-  "error-unknown": "Error desconocido"
+  "error-unknown": "Error desconocido",
+  "loaded": "Órdenes cargadas filtradas",
+  "orders": "Órdenes",
+  "pairs": "Pares",
+  "assets": "Activos",
+  "search": "Activo, emisor o ID",
+  "sort": "Ordenar",
+  "group": "Por par",
+  "locked": "En venta en las órdenes filtradas",
+  "theme": "Cambiar tema",
+  "price-inv-label": "Precio inverso",
+  "buy-amount": "Cantidad de compra",
+  "offer-id": "ID",
+  "buy-asset": "Activo de compra",
+  "sell-amount": "Cantidad de venta",
+  "sell-asset": "Activo de venta",
+  "date-label": "Fecha"
 }

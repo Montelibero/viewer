@@ -10,5 +10,12 @@
   "th-updated": "Updated",
   "empty": "Storage is empty.",
   "btn-load-more": "Load more",
-  "error-load": "Failed to load state"
+  "error-load": "Failed to load state",
+  "theme": "Toggle theme",
+  "copy": "Copy",
+  "manual": "Copy selection",
+  "all": "All",
+  "none": "No matching records",
+  "loaded": "Loaded entries",
+  "search": "Key, address or value"
 }

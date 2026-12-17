@@ -18,5 +18,18 @@
   "not_found": "Ledger not found",
   "status_success": "Success",
   "status_failed": "Failed",
-  "no_transactions": "No transactions in this ledger."
+  "no_transactions": "No transactions in this ledger.",
+  "theme": "Toggle theme",
+  "back-home": "Home",
+  "copy": "Copy",
+  "manual": "Copy selection",
+  "all": "All",
+  "none": "No matching records",
+  "btn-load-more": "Load more",
+  "previous": "Previous ledger",
+  "next": "Next ledger",
+  "technical": "Technical details",
+  "loaded": "Loaded transactions",
+  "search": "Hash or account address",
+  "loadError": "Could not load transactions"
 }

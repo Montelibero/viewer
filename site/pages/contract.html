@@ -1,57 +1,25 @@
-<section class="section">
-    <div class="container">
-        <div class="mb-4">
-            <a class="button is-small is-light" href="/" data-i18n="back-home">На главную</a>
-        </div>
-
-        <div class="box">
-            <p class="title is-5" data-i18n="contract-title">Contract</p>
-            <p class="subtitle is-7 is-mono" id="contract-id">—</p>
-            <div class="buttons mt-4">
-                <a class="button is-small is-link is-light"
-                   id="btn-stellar-lab"
-                   target="_blank"
-                   rel="noreferrer"
-                   data-i18n="link-stellar-lab">
-                    Stellar Lab
-                </a>
-                <a class="button is-small is-link is-light"
-                   id="btn-stellar-expert"
-                   target="_blank"
-                   rel="noreferrer"
-                   data-i18n="link-stellar-expert">
-                    Stellar Expert
-                </a>
-            </div>
-        </div>
-
-
-        <article class="message is-danger is-hidden" id="error-box">
-            <div class="message-header"><p data-i18n="error-title">Error</p></div>
-            <div class="message-body" id="error-text"></div>
-        </article>
-
-        <div class="box" id="contract-details">
-            <p data-i18n="status-loading">Loading...</p>
-        </div>
-
-        <div class="bottom-actions mt-4">
-            <div class="columns is-mobile">
-                <div class="column">
-                    <a class="button is-link is-light is-fullwidth"
-                       id="btn-operations"
-                       data-i18n="link-operations">
-                        Операции
-                    </a>
-                </div>
-                <div class="column">
-                    <a class="button is-link is-light is-fullwidth"
-                       id="btn-state"
-                       data-i18n="link-state">
-                        Состояние
-                    </a>
-                </div>
-            </div>
-        </div>
+<section class="market-view">
+  <div class="market-content">
+    <div class="market-line mb-4">
+      <a href="/" class="button is-small is-light" data-i18n="back-home"></a>
+      <button id="market-theme" data-i18n-aria-label="theme">◐</button>
     </div>
+    <div class="box">
+      <span class="tag is-primary is-light mb-2">Soroban</span>
+      <h1 class="title is-4 mb-2" id="heading" data-i18n="contract-title"></h1>
+      <div class="market-line">
+        <span class="is-mono" id="contract-id"></span>
+        <button id="copy-id" class="button is-small is-light" data-i18n-aria-label="copy">⧉</button>
+      </div>
+      <div id="stats" class="market-stats"></div>
+      <div class="buttons mt-4">
+        <a class="button is-primary" id="btn-operations" data-i18n="link-operations"></a>
+        <a class="button is-light" id="btn-state" data-i18n="link-state"></a>
+        <a class="button is-light" id="btn-stellar-lab" target="_blank" rel="noreferrer">Stellar Lab ↗</a>
+        <a class="button is-light" id="btn-stellar-expert" target="_blank" rel="noreferrer">Stellar Expert ↗</a>
+      </div>
+    </div>
+    <p id="error-text" role="alert" class="notification is-danger is-light" hidden></p>
+    <div class="box" id="contract-details" data-i18n="status-loading"></div>
+  </div>
 </section>

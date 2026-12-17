@@ -1,8 +1,9 @@
-<section class="section">
-  <div class="container">
+<section class="market-view pool-operations-view">
+  <div class="market-content">
 
-    <div class="mb-4">
+    <div class="market-line mb-4">
       <a class="button is-small is-light" href="/" data-i18n="back-home">На главную</a>
+      <button id="market-theme" data-i18n-aria-label="theme">◐</button>
     </div>
 
     <!-- HEADER -->
@@ -20,9 +21,10 @@
       </div>
     </div>
 
-    <!-- FILTERS -->
     <div class="box">
-      <p class="title is-6" data-i18n="filters-title">Фильтры</p>
+      <div class="market-tabs"><button data-filter="all" data-i18n="all"></button><button data-filter="swap" data-i18n="swap"></button><button data-filter="deposit" data-i18n="deposit"></button><button data-filter="withdraw" data-i18n="withdraw"></button><button data-filter="other" data-i18n="other"></button></div>
+      <input class="input my-3" type="search" id="market-search" data-i18n-placeholder="search" data-i18n-aria-label="search">
+      <details><summary data-i18n="filters-title"></summary>
       <div class="columns is-multiline is-mobile">
         <div class="column is-12-mobile is-4-tablet">
           <label class="label is-size-7" data-i18n="filter-amount-label">Сумма (25, >25, <1000)</label>
@@ -58,6 +60,7 @@
           Сбросить
         </button>
       </div>
+      </details>
     </div>
 
     <!-- ERROR MESSAGE -->

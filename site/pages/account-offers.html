@@ -1,8 +1,9 @@
-<section class="section">
-  <div class="container">
+<section class="market-view account-offers-view">
+  <div class="market-content">
 
-    <div class="mb-4">
+    <div class="market-line mb-4">
       <a class="button is-small is-light" href="/" data-i18n="back-home">На главную</a>
+      <button id="market-theme" data-i18n-aria-label="theme">◐</button>
     </div>
 
     <!-- HEADER -->
@@ -32,54 +33,17 @@
     <progress class="progress is-small is-primary is-hidden"
               max="100" id="loader" data-i18n="loader-text">Загрузка</progress>
 
-    <!-- OFFERS TABLE -->
-    <div class="table-container">
-      <table class="table is-fullwidth is-striped is-hoverable" id="offers-table">
-        <thead>
-          <tr>
-            <th class="is-clickable" data-sort="id">
-              <span data-i18n="offer-id">ID</span>
-              <span class="icon is-small is-hidden"><i class="fas fa-sort"></i></span>
-            </th>
-            <!-- Selling Split -->
-            <th class="is-clickable" data-sort="sell_amount">
-              <span data-i18n="sell-amount">Sell Amt</span>
-              <span class="icon is-small is-hidden"><i class="fas fa-sort"></i></span>
-            </th>
-            <th class="is-clickable" data-sort="sell_asset">
-              <span data-i18n="sell-asset">Sell Asset</span>
-              <span class="icon is-small is-hidden"><i class="fas fa-sort"></i></span>
-            </th>
-            <!-- Buying Split -->
-            <th class="is-clickable" data-sort="buy_amount">
-              <span data-i18n="buy-amount">Buy Amt</span>
-              <span class="icon is-small is-hidden"><i class="fas fa-sort"></i></span>
-            </th>
-             <th class="is-clickable" data-sort="buy_asset">
-              <span data-i18n="buy-asset">Buy Asset</span>
-              <span class="icon is-small is-hidden"><i class="fas fa-sort"></i></span>
-            </th>
-
-            <th class="is-clickable" data-sort="price">
-              <span data-i18n="price-label">Price</span>
-              <span class="icon is-small is-hidden"><i class="fas fa-sort"></i></span>
-            </th>
-            <th class="is-clickable" data-sort="price_inv">
-              <span data-i18n="price-inv-label">Inv. Price</span>
-              <span class="icon is-small is-hidden"><i class="fas fa-sort"></i></span>
-            </th>
-            <th class="is-clickable" data-sort="date">
-              <span data-i18n="date-label">Date</span>
-              <span class="icon is-small is-hidden"><i class="fas fa-sort"></i></span>
-            </th>
-          </tr>
-        </thead>
-        <tbody id="offers-tbody">
-          <!-- rows go here -->
-        </tbody>
-      </table>
+    <div class="box">
+      <small data-i18n="loaded"></small>
+      <div class="market-stats"><div><small data-i18n="orders"></small><strong id="m-orders">—</strong></div><div><small data-i18n="pairs"></small><strong id="m-pairs">—</strong></div><div><small data-i18n="assets"></small><strong id="m-assets">—</strong></div></div>
+      <div class="market-tools">
+        <input type="search" class="input" id="market-search" data-i18n-placeholder="search" data-i18n-aria-label="search">
+        <div class="select"><select id="offer-sort" data-i18n-aria-label="sort"><option value="" data-i18n="group"></option><option value="id" data-i18n="offer-id"></option><option value="sell_amount" data-i18n="sell-amount"></option><option value="sell_asset" data-i18n="sell-asset"></option><option value="buy_amount" data-i18n="buy-amount"></option><option value="buy_asset" data-i18n="buy-asset"></option><option value="price" data-i18n="price-label"></option><option value="price_inv" data-i18n="price-inv-label"></option><option value="date" data-i18n="date-label"></option></select></div>
+        <button class="button" id="sort-order" data-i18n-aria-label="sort">↑</button>
+      </div>
+      <div id="offers-tbody"></div>
     </div>
-
+    <div class="box"><h2 data-i18n="locked"></h2><div id="offer-totals"></div></div>
     <div id="offers-empty-msg" class="has-text-centered has-text-grey is-hidden">
       <p data-i18n="offers-empty">No offers found</p>
     </div>

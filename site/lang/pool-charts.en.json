@@ -9,5 +9,17 @@
   "back-button": "Back to Pool",
   "load-more-button": "Load more (7 days)",
   "no-more-data": "End of history",
-  "log-scale": "Log Scale"
+  "log-scale": "Log Scale",
+  "loaded": "All loaded",
+  "week": "7 days",
+  "month": "30 days",
+  "quarter": "90 days",
+  "last": "Latest price",
+  "volume": "Volume",
+  "traders": "Unique traders",
+  "count": "Trades",
+  "empty": "No trades in this period",
+  "failed": "Could not load trades",
+  "partial": "Period partially loaded",
+  "theme": "Switch theme"
 }

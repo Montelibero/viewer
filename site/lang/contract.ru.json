@@ -5,6 +5,21 @@
   "status-loading": "Загрузка...",
   "link-stellar-lab": "Stellar Lab",
   "link-stellar-expert": "Stellar Expert",
-  "link-operations": "Операции",
-  "link-state": "Состояние"
+  "link-operations": "События",
+  "link-state": "Состояние",
+  "theme": "Сменить тему",
+  "copy": "Копировать",
+  "manual": "Скопируйте выделенное",
+  "name": "Название",
+  "symbol": "Символ",
+  "admin": "Администратор",
+  "issuer": "Эмитент",
+  "wrapped": "Базовый актив",
+  "token": "Информация о токене",
+  "storage": "Хранилище контракта",
+  "key": "Ключ",
+  "value": "Значение",
+  "type": "Тип",
+  "decimals": "Точность",
+  "modified": "Изменён в леджере"
 }

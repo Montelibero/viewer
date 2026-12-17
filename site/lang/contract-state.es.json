@@ -10,5 +10,12 @@
   "th-updated": "Actualizado",
   "empty": "El almacenamiento está vacío.",
   "btn-load-more": "Cargar más",
-  "error-load": "No se pudo cargar el estado"
+  "error-load": "No se pudo cargar el estado",
+  "theme": "Cambiar tema",
+  "copy": "Copiar",
+  "manual": "Copiar selección",
+  "all": "Todos",
+  "none": "Sin resultados",
+  "loaded": "Entradas cargadas",
+  "search": "Clave, dirección o valor"
 }

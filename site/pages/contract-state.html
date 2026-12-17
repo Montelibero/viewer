@@ -1,29 +1,29 @@
-<section class="section">
-    <div class="container">
-        <div class="mb-4">
-            <a class="button is-small is-light" id="btn-back-contract" data-i18n="back-contract">К контракту</a>
-        </div>
-
-        <div class="box">
-            <p class="title is-5" data-i18n="header-title">Состояние контракта</p>
-            <p class="subtitle is-7 is-mono" id="contract-id">—</p>
-            <p class="help" data-i18n="help">Persistent и temporary storage через Stellar Expert.</p>
-        </div>
-
-        <article class="message is-danger is-hidden" id="error-box">
-            <div class="message-header"><p data-i18n="error-title">Ошибка</p></div>
-            <div class="message-body" id="error-text">—</div>
-        </article>
-
-        <div class="box">
-            <progress class="progress is-small is-primary is-hidden"
-                      max="100" id="state-loader" data-i18n="loader-text">Загрузка</progress>
-            <div id="state-list"></div>
-            <div class="has-text-centered mt-3 is-hidden" id="more-box">
-                <button class="button is-small is-light" id="btn-load-more" data-i18n="btn-load-more">
-                    Загрузить ещё
-                </button>
-            </div>
-        </div>
+<section class="market-view">
+  <div class="market-content">
+    <div class="market-line mb-4">
+      <a id="btn-back-contract" class="button is-small is-light" data-i18n="back-contract"></a>
+      <button id="market-theme" data-i18n-aria-label="theme">◐</button>
     </div>
+    <div class="box">
+      <span class="tag is-primary is-light mb-2">Soroban</span>
+      <h1 class="title is-4 mb-2" id="heading" data-i18n="header-title"></h1>
+      <div class="market-line">
+        <span class="is-mono" id="contract-id"></span>
+        <button id="copy-id" class="button is-small is-light" data-i18n-aria-label="copy">⧉</button>
+      </div>
+      <p class="help" data-i18n="help"></p>
+    </div>
+    <p id="error-text" role="alert" class="notification is-danger is-light" hidden></p>
+    <div class="box">
+      <h2 data-i18n="loaded"></h2>
+      <div class="market-tools">
+        <input type="search" class="input" id="filter" data-i18n-placeholder="search" data-i18n-aria-label="search">
+      </div>
+      <div class="market-tabs" id="filters"></div>
+      <progress class="progress is-small is-primary" id="loader"></progress>
+      <div id="records"></div>
+      <p id="empty" role="status" hidden data-i18n="none"></p>
+      <button id="more" hidden class="button is-light mt-3" data-i18n="btn-load-more"></button>
+    </div>
+  </div>
 </section>

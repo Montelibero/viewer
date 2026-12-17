@@ -24,5 +24,12 @@
   "error-load-more": "No se pudieron cargar más",
   "error-apply-filter": "No se pudo aplicar el filtro",
   "error-unknown": "Error desconocido",
-  "csv-header": "Transaction hash,Date,Operation,From,Token,Amount,To,Token 2,Amount 2,Successful"
+  "csv-header": "Transaction hash,Date,Operation,From,Token,Amount,To,Token 2,Amount 2,Successful",
+  "all": "Todas",
+  "swap": "Intercambios",
+  "deposit": "Depósitos",
+  "withdraw": "Retiros",
+  "other": "Otras",
+  "search": "Activo, dirección o memo",
+  "theme": "Cambiar tema"
 }

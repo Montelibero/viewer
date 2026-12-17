@@ -1,6 +1,6 @@
 {
   "back-home": "Home",
-  "header-title": "Account offers",
+  "header-title": "Open orders",
   "status-loading": "Loading…",
   "status-ok": "Success",
   "status-error": "Error",
@@ -24,5 +24,14 @@
   "offer-label": "Offer #",
   "error-no-account-id": "Could not detect accountId from URL.",
   "error-load-offers": "Failed to load offers",
-  "error-unknown": "Unknown error"
+  "error-unknown": "Unknown error",
+  "loaded": "Matching loaded orders",
+  "orders": "Orders",
+  "pairs": "Pairs",
+  "assets": "Assets",
+  "search": "Asset, issuer or ID",
+  "sort": "Sort",
+  "group": "By pair",
+  "locked": "For sale in matching orders",
+  "theme": "Switch theme"
 }

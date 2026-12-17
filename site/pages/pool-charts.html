@@ -1,7 +1,8 @@
-<section class="section">
-  <div class="container">
-    <div class="mb-4">
+<section class="market-view pool-charts-view">
+  <div class="market-content">
+    <div class="market-line mb-4">
       <a class="button is-small is-light" id="btn-back" href="#" data-i18n="back-button">Back</a>
+      <button id="market-theme" data-i18n-aria-label="theme">◐</button>
     </div>
 
     <h1 class="title is-4">
@@ -19,6 +20,18 @@
     </div>
 
     <div id="charts-container" class="is-hidden">
+      <div class="box">
+        <h2 id="pool-pair"></h2>
+        <div class="market-tabs">
+          <button data-days="0" data-i18n="loaded"></button>
+          <button data-days="7" data-i18n="week"></button>
+          <button data-days="30" data-i18n="month"></button>
+          <button data-days="90" data-i18n="quarter"></button>
+        </div>
+        <div class="market-stats"><div><small data-i18n="last"></small><strong id="m-last">—</strong></div><div><small data-i18n="volume"></small><strong id="m-volume">—</strong></div><div><small data-i18n="traders"></small><strong id="m-traders">—</strong></div></div>
+        <p id="pool-range"></p>
+        <p id="trade-readout" class="mt-3"></p>
+      </div>
       <div class="box">
         <h2 class="subtitle is-5" data-i18n="chart-price">Price</h2>
         <div style="position: relative; height: 300px; width: 100%">

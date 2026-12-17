@@ -1,9 +1,16 @@
 import { shorten, getHorizonURL, setPageTitle } from '../common.js';
-import { renderOperationDetails, renderEffects, accountLink } from '../operation-view.js';
+import { renderAsset, renderAccount, renderOperationDetails, renderEffects, accountLink } from '../operation-view.js';
 
 const horizonBase = getHorizonURL();
 
 export async function init(params, i18n) {
+    const root = document.querySelector('.market-view');
+    const get = id => root.querySelector('#' + id);
+    get('market-theme').onclick = () => {
+      const html = document.documentElement;
+      const dark = html.dataset.theme ? html.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+      html.dataset.theme = dark ? 'light' : 'dark';
+    };
     const { t } = i18n;
     const [opId] = params;
 
@@ -117,7 +124,22 @@ export async function init(params, i18n) {
             const op = await res.json();
             opData = op;
 
-            if (opTypeEl) opTypeEl.textContent = op.type || '—';
+            if (opTypeEl) opTypeEl.textContent = t(op.type, op.type);
+            if (op.type === 'payment' || op.type.startsWith('path_payment')) {
+              const route = get('op-route');
+              const asset = renderAsset({ ...op, native: op.asset_type === 'native' });
+              const source = op.type === 'payment' ? asset : renderAsset({
+                asset_code: op.source_asset_code, asset_issuer: op.source_asset_issuer,
+                native: op.source_asset_type === 'native'
+              });
+              const ok = op.transaction_successful;
+              route.hidden = false;
+              route.className = 'market-route' + (ok ? '' : ' market-failed');
+              route.innerHTML = `<div>${renderAccount(op.from_muxed || op.from)}<strong></strong>${source}</div>
+                <span>→</span><div>${renderAccount(op.to_muxed || op.to)}<strong></strong>${asset}</div>`;
+              route.firstChild.querySelector('strong').textContent = (ok ? '− ' : '') + (op.source_amount || op.amount);
+              route.lastChild.querySelector('strong').textContent = (ok ? '+ ' : '') + op.amount;
+            }
             if (opCreatedEl) opCreatedEl.textContent = op.created_at || '';
 
             if (opSourceEl) {

@@ -10,5 +10,6 @@
   "json-title": "JSON",
   "error-no-op-id": "Could not detect operation id from URL.",
   "error-load-op": "Failed to load operation",
-  "error-unknown": "Unknown error"
+  "error-unknown": "Unknown error",
+  "theme": "Switch theme"
 }

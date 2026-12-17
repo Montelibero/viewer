@@ -99,6 +99,69 @@ function createBalanceCard({ title, subtitle = '', amount = '—', meta = null, 
     return card;
 }
 
+function setupPortfolio(accountId) {
+  const root = document.querySelector('.account-view');
+  const tabs = root.querySelectorAll('[data-panel]');
+  const search = root.querySelector('#asset-filter');
+  const zero = root.querySelector('#hide-zero');
+  let active = 'balances';
+
+  root.querySelector('#account-title').textContent = shorten(accountId);
+  root.querySelector('#account-theme').onclick = () => {
+    const html = document.documentElement;
+    const dark = html.dataset.theme ? html.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    html.dataset.theme = dark ? 'light' : 'dark';
+  };
+
+  function filter() {
+    const term = search.value.trim().toLowerCase();
+    const rows = root.querySelectorAll('#panel-' + active + ' .box');
+    let visible = 0;
+    for (const row of rows) {
+      const key = [row.dataset.asset, row.dataset.pool, row.querySelector('.level-left').textContent].join(' ');
+      row.hidden = (zero.checked && Number(row.dataset.amount) === 0) || !key.toLowerCase().includes(term);
+      if (!row.hidden) visible++;
+    }
+    root.querySelector('#filter-empty').hidden = !rows.length || visible > 0;
+  }
+
+  search.oninput = zero.onchange = filter;
+  for (const tab of tabs) {
+    tab.onclick = () => {
+      active = tab.dataset.panel;
+      for (const button of tabs) {
+        const selected = tab === button;
+        button.setAttribute('aria-pressed', String(selected));
+        root.querySelector('#panel-' + button.dataset.panel).hidden = !selected;
+      }
+      search.value = '';
+      filter();
+    };
+  }
+
+  function summary(account) {
+    const balances = account.balances || [];
+    const native = balances.find(b => b.asset_type === 'native');
+    const pools = balances.filter(b => b.asset_type === 'liquidity_pool_shares').length;
+    const count = balances.length - pools;
+    root.querySelector('#xlm-total').textContent = native ? native.balance.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '') : '—';
+    root.querySelector('#asset-total').textContent = count;
+    root.querySelector('#pool-total').textContent = pools;
+    root.querySelector('#signer-count').textContent = account.signers?.length || 0;
+    root.querySelector('#data-count').textContent = Object.keys(account.data || {}).length;
+    tabs[0].querySelector('small').textContent = count;
+    tabs[1].querySelector('small').textContent = pools;
+    filter();
+  }
+
+  function issued(count) {
+    tabs[2].querySelector('small').textContent = count;
+    filter();
+  }
+
+  return { filter, summary, issued };
+}
+
 export async function init(params, i18n) {
     const { t } = i18n;
     const [accountId] = params;
@@ -126,6 +189,7 @@ export async function init(params, i18n) {
     
     if (accountIdDisplay) accountIdDisplay.textContent = canonicalAccountId;
 
+    const portfolio = setupPortfolio(canonicalAccountId);
     let issuedRecords = null;
 
     function setStatus(state) {
@@ -404,7 +468,7 @@ export async function init(params, i18n) {
                     const subtitleEl = card.querySelector('.level-left > div > p.has-text-grey');
 
                     if (titleEl && subtitleEl) {
-                        describePool(poolId, titleEl, subtitleEl, b.balance);
+                        describePool(poolId, titleEl, subtitleEl, b.balance).then(portfolio.filter);
                     }
                 }
             });
@@ -519,6 +583,7 @@ export async function init(params, i18n) {
                 meta: meta,
                 href: `/asset/${encodeURIComponent(`${asset.asset_code}-${asset.asset_issuer}`)}`
             });
+            card.dataset.amount = supply;
             issuedEl.appendChild(card);
         });
     }
@@ -536,6 +601,7 @@ export async function init(params, i18n) {
             const records = data?._embedded?.records || [];
             issuedRecords = records;
             renderIssuedAssets(records);
+            portfolio.issued(records.length);
         } catch (e) {
             issuedRecords = null;
             issuedEl.textContent = t('issued-error');
@@ -665,6 +731,7 @@ export async function init(params, i18n) {
         if(tHigh) tHigh.textContent = th.high_threshold;
 
         renderBalances(account);
+        portfolio.summary(account);
         renderSignersSection(account);
         renderDataSection(account);
 
@@ -800,9 +867,8 @@ export async function init(params, i18n) {
 
     // Event Listeners
     if (btnBsnTags) {
-        btnBsnTags.addEventListener('click', (e) => {
-            e.preventDefault();
-            loadBsnTags();
+        btnBsnTags.addEventListener('toggle', () => {
+            if (btnBsnTags.open) loadBsnTags();
         });
     }
 

@@ -1,6 +1,6 @@
 {
   "back-home": "Home",
-  "header-title": "Account operations",
+  "header-title": "Operation history",
   "status-loading": "Loading…",
   "status-ok": "Success",
   "status-error": "Error",
@@ -15,7 +15,7 @@
   "filter-source-label": "Outgoing only (operation/transaction source is this account)",
   "status-deep-loading": "Searching deeper, page {page}…",
   "status-filtered": "Found: {shown} of {total}",
-  "btn-apply-filter": "Filter (load 200)",
+  "btn-apply-filter": "Search history",
   "btn-clear-filter": "Clear",
   "error-title": "Error",
   "loader-text": "Loading",
@@ -27,5 +27,18 @@
   "error-load-more": "Failed to load more",
   "error-apply-filter": "Failed to apply filter",
   "error-unknown": "Unknown error",
-  "csv-header": "Transaction hash,Date,Operation,From,Token,Amount,To,Token 2,Amount 2,Successful"
+  "csv-header": "Transaction hash,Date,Operation,From,Token,Amount,To,Token 2,Amount 2,Successful",
+  "ops-all": "All",
+  "ops-in": "Incoming",
+  "ops-out": "Outgoing",
+  "ops-swap": "Swaps",
+  "ops-other": "Other",
+  "query": "Asset, address, memo…",
+  "min": "Minimum",
+  "max": "Maximum",
+  "kind": "Operation type",
+  "advanced": "Advanced filters",
+  "newest": "Newest first ↓",
+  "theme": "Switch theme",
+  "range-error": "Check the amount range."
 }

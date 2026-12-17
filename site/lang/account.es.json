@@ -48,7 +48,7 @@
   "error-load-account": "No se pudo cargar la cuenta",
   "error-unknown": "Error desconocido al cargar la cuenta.",
   "btn-estimate": "Estimar saldos",
-  "btn-year-rewind": "❄️ {year}: Rewind ❄️",
+  "btn-year-rewind": "Resumen de {year}",
   "total-label": "Total",
   "label-offers": "Ofertas",
   "label-trustlines": "Trustlines",
@@ -62,5 +62,11 @@
   "btn-bsn-tags": "BSN Income Tags",
   "bsn-tags-title": "BSN Income Tags",
   "error-load-bsn-tags": "No se pudieron cargar las etiquetas BSN",
-  "bsn-tags-empty": "No se encontraron etiquetas de ingresos."
+  "bsn-tags-empty": "No se encontraron etiquetas de ingresos.",
+  "issued-tab": "Emitidos",
+  "filter": "Buscar por código o dirección",
+  "hide-zero": "Ocultar saldos en cero",
+  "no-match": "Sin coincidencias",
+  "technical": "Información técnica",
+  "theme": "Cambiar tema"
 }

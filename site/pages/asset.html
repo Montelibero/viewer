@@ -1,33 +1,30 @@
-<section class="section">
-  <div class="container">
-
-    <div class="mb-4">
-      <a class="button is-small is-light" href="/" data-i18n="back-home">На главную</a>
+<section class="asset-view">
+  <div class="asset-content">
+    <div class="asset-line mb-4">
+      <a href="/" data-i18n="back-home"></a>
+      <button id="asset-theme" data-i18n-aria-label="theme">◐</button>
     </div>
-
-    <!-- HEADER -->
     <div class="box">
-      <div class="level is-mobile">
-        <div class="level-left">
+      <div class="asset-line">
+        <div class="is-flex is-align-items-center">
+          <span id="asset-avatar" aria-hidden="true"></span>
           <div>
-            <p class="title is-5" data-i18n="header-title">Asset</p>
-            <p class="subtitle is-7" id="asset-type">—</p>
+            <h1 id="asset-code" class="title is-4 mb-1">—</h1>
+            <a id="asset-domain" target="_blank" rel="noopener noreferrer"></a>
           </div>
         </div>
-        <div class="level-right">
-          <span class="tag is-info is-light" id="status-label" data-i18n="status-loading">Loading…</span>
+        <div class="buttons are-small">
+          <a class="button is-primary" id="btn-charts" data-i18n="charts-title"></a>
+          <a class="button" id="btn-orderbook" data-i18n="orderbook"></a>
         </div>
       </div>
-
-      <p class="title is-6" id="asset-code">—</p>
-      <p class="is-size-7 is-mono">
-        <span data-i18n="issuer-label">Issuer:</span>
-        <a id="asset-issuer" href="#" class="is-mono">—</a>
-      </p>
-      <p class="is-size-7 is-mono mt-1" id="asset-contract"></p>
+      <div class="asset-line asset-address">
+        <span data-i18n="issuer-label"></span>
+        <a id="asset-issuer" class="is-mono"></a>
+        <button id="copy-issuer" data-i18n="copy"></button>
+      </div>
     </div>
-
-    <!-- ERROR MESSAGE -->
+    <span class="tag is-light mb-3" id="status-label" role="status"></span>
     <article class="message is-danger is-hidden" id="error-box">
       <div class="message-header">
         <p data-i18n="error-title">Ошибка</p>
@@ -41,113 +38,61 @@
     <progress class="progress is-small is-primary is-hidden"
               max="100" id="loader" data-i18n="loader-text">Загрузка</progress>
 
-    <!-- STATS -->
-    <div class="box">
-      <p class="title is-6" data-i18n="metrics-title">Показатели</p>
-      <ul class="is-size-7">
+    <div id="asset-body" hidden>
+      <div class="asset-stats">
+        <div class="box"><span data-i18n="metric-supply-label"></span><strong id="asset-supply"></strong><small id="asset-unit"></small></div>
+        <div class="box"><span data-i18n="authorized"></span><strong id="asset-auth"></strong></div>
+        <div class="box"><span data-i18n="metric-num-pools-label"></span><strong id="asset-num-pools"></strong><small id="pool-total"></small></div>
+      </div>
+      <div class="box">
+        <h2 class="title is-6" data-i18n="distribution"></h2>
+        <div class="asset-chart">
+          <div id="asset-ring"><div><strong id="asset-share"></strong><small id="share-name"></small></div></div>
+          <div id="asset-legend"></div>
+        </div>
+      </div>
+      <div class="box">
+        <div class="asset-tabs">
+          <button data-pane="holders" data-i18n="holders-title" aria-pressed="false"></button>
+          <button data-pane="pools" data-i18n="pools-title" aria-pressed="false"></button>
+          <button data-pane="metrics" data-i18n="metrics-title" aria-pressed="true"></button>
+        </div>
+        <div id="holders-box" hidden>
+          <input type="search" id="holder-query" class="input is-small mb-3" data-i18n-placeholder="search-holder" data-i18n-aria-label="search-holder">
+          <div id="holders-list" role="status"></div>
+          <button class="button is-small mt-3" id="holder-more" data-i18n="load-more" hidden></button>
+        </div>
+        <div id="pools-box" hidden><div id="pools-list" role="status"></div></div>
+        <ul id="metrics-box">
         <li><span data-i18n="metric-circulating-label">В обращении (holders):</span> <span class="has-text-weight-semibold" id="asset-circulating">—</span></li>
         <li><span data-i18n="metric-pools-amount-label">Доступно в пулах:</span> <span id="asset-pools">—</span></li>
         <li><span data-i18n="metric-issuer-orders-label">Issuer Orders:</span> <span id="asset-issuer-orders">—</span></li>
         <li><span data-i18n="metric-issuer-pools-label">Issuer Pools:</span> <span id="asset-issuer-pools">—</span></li>
         <li><span data-i18n="metric-claims-amount-label">Доступно в claimable:</span> <span id="asset-claims">—</span></li>
         <li><span data-i18n="metric-contracts-label">Контракты:</span> <span id="asset-contracts">—</span></li>
-        <li><span data-i18n="metric-num-pools-label">Количество пуллов:</span> <span id="asset-num-pools">—</span></li>
         <li><span data-i18n="metric-num-claims-label">Claimable balances:</span> <span id="asset-num-claims">—</span></li>
-        <li><span data-i18n="metric-supply-label">Всего эмиссия:</span> <span id="asset-supply">—</span></li>
-      </ul>
-    </div>
-
-    <!-- ACCOUNTS -->
-    <div class="box">
-      <p class="title is-6" data-i18n="accounts-title">Аккаунты</p>
-      <ul class="is-size-7">
-        <li><span data-i18n="accounts-auth">Authorized:</span> <span class="has-text-weight-semibold" id="asset-auth">—</span></li>
+        </ul>
+      </div>
+      <div class="box">
+        <details>
+          <summary data-i18n="accounts-title"></summary>
+          <ul>
+            <li><span data-i18n="authorized"></span><span id="auth-count"></span></li>
         <li><span data-i18n="accounts-auth-ml">Authorized to maintain liabilities:</span> <span id="asset-auth-ml">—</span></li>
         <li><span data-i18n="accounts-unauth">Unauthorized:</span> <span id="asset-unauth">—</span></li>
-      </ul>
-    </div>
-
-    <!-- FLAGS -->
-    <div class="box">
-      <p class="title is-6" data-i18n="flags-title">Флаги</p>
-      <ul class="is-size-7" id="asset-flags">
-        <!-- flags go here -->
-      </ul>
-    </div>
-
-    <!-- LINKS -->
-    <div class="box">
-      <p class="title is-6" data-i18n="links-title">Ссылки</p>
-
-      <div class="columns is-mobile">
-          <div class="column is-6">
-            <a class="button is-link is-light is-fullwidth"
-               id="btn-issuer"
-               data-i18n="link-issuer">
-              Эмитент
-            </a>
-          </div>
-          <div class="column is-6">
-            <a class="button is-link is-light is-fullwidth"
-               id="btn-toml"
-               target="_blank"
-               rel="noreferrer">
-              <span data-i18n="link-toml">TOML</span>
-            </a>
-          </div>
+          </ul>
+        </details>
+        <details>
+          <summary data-i18n="flags-title"></summary>
+          <ul id="asset-flags"></ul>
+        </details>
+        <details>
+          <summary data-i18n="links-title"></summary>
+          <div id="asset-type"></div>
+          <div id="asset-contract"></div>
+          <a id="btn-toml" target="_blank" rel="noopener noreferrer" data-i18n="link-toml" hidden></a>
+        </details>
       </div>
-
-      <div class="columns is-mobile">
-          <div class="column is-6">
-            <a class="button is-info is-light is-fullwidth"
-               id="btn-charts"
-               data-i18n="charts-title">
-              Графики
-            </a>
-          </div>
-          <div class="column is-6">
-            <a class="button is-link is-light is-fullwidth"
-               id="btn-orderbook"
-               data-i18n="orderbook">
-              Orderbook
-            </a>
-          </div>
-      </div>
-
-      <div class="columns is-mobile">
-          <div class="column is-6">
-            <a class="button is-link is-light is-fullwidth"
-               id="btn-holders"
-               data-i18n="link-holders">
-              Холдеры
-            </a>
-          </div>
-          <div class="column is-6">
-            <a class="button is-link is-light is-fullwidth"
-               id="btn-pools"
-               data-i18n="link-pools">
-              Показать пулы
-            </a>
-          </div>
-      </div>
-
     </div>
-
-    <!-- POOLS -->
-    <div class="box is-hidden" id="pools-box">
-      <p class="title is-6" data-i18n="pools-title">Пулы</p>
-      <progress class="progress is-small is-primary is-hidden"
-                max="100" id="pools-loader" data-i18n="loader-text">Загрузка</progress>
-      <div id="pools-list"></div>
-    </div>
-
-    <!-- HOLDERS -->
-    <div class="box is-hidden" id="holders-box">
-      <p class="title is-6" data-i18n="holders-title">Холдеры</p>
-      <progress class="progress is-small is-primary is-hidden"
-                max="100" id="holders-loader" data-i18n="loader-text">Загрузка</progress>
-      <div id="holders-list"></div>
-    </div>
-
   </div>
 </section>

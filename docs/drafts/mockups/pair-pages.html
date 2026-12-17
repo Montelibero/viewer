@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Демо: стакан и график пары — варианты</title>
+<style>
+  :root { color-scheme: light dark; }
+  html, body { margin: 0; background: transparent; }
+  body { font: 14px/1.5 var(--font-sans, system-ui, sans-serif); color: var(--foreground, #111); }
+  .demo { max-width: 100%; }
+  .demo-bar { position: sticky; top: 0; z-index: 5; padding: 10px 0 12px; background: var(--background, transparent); border-bottom: 1px solid var(--border, #ddd); margin-bottom: 14px; }
+  .demo-bar .variants { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .demo-bar .meta { margin-top: 8px; font-size: 12px; color: var(--muted-foreground, #666); display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+  .demo-bar code { font-family: var(--font-mono, monospace); font-size: 12px; }
+  .demo-bar .hint { margin: 6px 0 0; font-size: 13px; }
+  .vbtn { border: 1px solid var(--border, #ccc); background: var(--card, #fff); color: var(--card-foreground, inherit); border-radius: 999px; padding: 5px 11px; font-size: 13px; cursor: pointer; }
+  .vbtn[aria-pressed="true"] { background: var(--primary, #2563eb); color: var(--primary-foreground, #fff); border-color: transparent; }
+  .req { font-variant-numeric: tabular-nums; }
+  .req.hot { color: var(--destructive, #c00); font-weight: 600; }
+
+  /* ---- mock of the viewer ---- */
+  .screen { position: relative; border: 1px solid var(--border, #ddd); border-radius: var(--radius, 10px); padding: 16px; background: var(--background, #fff); }
+  .screen .loading { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; gap: 10px; background: color-mix(in srgb, var(--background, #fff) 80%, transparent); border-radius: inherit; z-index: 3; font-size: 13px; color: var(--muted-foreground, #555); }
+  .screen .loading.on { display: flex; }
+  .spinner { width: 16px; height: 16px; border: 2px solid var(--border, #bbb); border-top-color: var(--primary, #2563eb); border-radius: 50%; animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .nav { display: flex; justify-content: space-between; align-items: center; padding: 6px 0 14px; font-weight: 700; }
+  .nav .langs { display: flex; gap: 6px; }
+  .nav .langs span { font-size: 11px; border: 1px solid var(--border, #ccc); border-radius: 4px; padding: 2px 7px; font-weight: 500; }
+  .nav .langs span.on { background: var(--primary, #2563eb); color: #fff; border-color: transparent; }
+  .card { background: var(--card, #fff); color: var(--card-foreground, inherit); border-radius: var(--radius, 8px); box-shadow: 0 1px 3px rgba(0,0,0,.12); padding: 16px; margin-bottom: 16px; }
+  .card > h6, .card h1 { margin: 0 0 10px; font-size: 15px; font-weight: 700; }
+  .card h1 .dim { color: var(--subtle-foreground, #999); font-weight: 600; }
+  .muted { color: var(--muted-foreground, #666); }
+  .small { font-size: 12px; }
+  .mono { font-family: var(--font-mono, monospace); font-size: 13px; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; border-radius: 6px; padding: 6px 12px; font-size: 13px; cursor: pointer; background: var(--surface-recessed, #eef2f7); color: var(--foreground, inherit); }
+  .btn.primary { background: var(--primary, #4850e6); color: #fff; }
+  .btn.dark { background: var(--brand, #23d3ac); color: #06231d; font-weight: 600; }
+  .btn.outline { background: transparent; border-color: var(--border, #ccc); }
+  .btn[disabled] { opacity: .55; cursor: default; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .row.between { justify-content: space-between; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 5px; }
+  .field .control { display: flex; gap: 8px; }
+  .input, .select { flex: 1; min-width: 0; border: 1px solid var(--border, #ccc); border-radius: 6px; padding: 7px 10px; font-size: 14px; background: var(--card, #fff); color: var(--card-foreground, inherit); }
+  .tabs { display: inline-flex; border: 1px solid var(--border, #ccc); border-radius: 6px; overflow: hidden; }
+  .tabs button { border: 0; background: transparent; color: inherit; padding: 6px 13px; font-size: 13px; cursor: pointer; }
+  .tabs button.on { background: var(--primary, #4850e6); color: #fff; }
+  .tabs.wide { display: flex; }
+  .tabs.wide button { flex: 1; padding: 9px 12px; font-weight: 600; }
+  .banner { background: color-mix(in srgb, var(--brand, #3aa0ed) 14%, transparent); border-radius: var(--radius, 8px); padding: 12px 14px; margin: 0 0 16px; }
+  .note { background: var(--surface-recessed, #eef2f7); border-radius: var(--radius, 8px); padding: 12px 14px; margin: 12px 0 16px; }
+  .center { text-align: center; }
+  .status { min-height: 18px; font-size: 12px; color: var(--muted-foreground, #666); text-align: center; margin: 6px 0 0; }
+  .chart { position: relative; }
+  .chart canvas { display: block; width: 100%; }
+  .green { color: var(--success, #14855f); }
+  .red { color: var(--destructive, #d0304f); }
+  table.t { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  table.t th { text-align: left; font-weight: 600; color: var(--muted-foreground, #666); padding: 4px 6px; }
+  table.t td { padding: 4px 6px; }
+  table.t td.r, table.t th.r { text-align: right; }
+  table.t td.c { text-align: center; }
+  .ob-scroll { max-height: 340px; overflow-y: auto; }
+  .ob-row { font-family: var(--font-mono, monospace); font-size: 12.5px; }
+  .ob-row td:first-child { border-left: 4px solid transparent; }
+  .ob-row.bid td:first-child { border-left-color: var(--success, #20b96b); }
+  .ob-row.ask td:first-child { border-left-color: var(--destructive, #ff4f6d); }
+  .spread { text-align: center; padding: 6px; margin: 4px 0; font-weight: 700; border-top: 1px dashed var(--border, #ccc); border-bottom: 1px dashed var(--border, #ccc); }
+  .spread span { font-weight: 500; color: var(--muted-foreground, #666); margin-left: 8px; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+  .grid2 > div { background: var(--surface-recessed, #eef2f7); border-radius: 8px; padding: 10px 12px; }
+  .lazy { min-height: 120px; display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--muted-foreground, #555); }
+  .pill { display: inline-block; font-size: 11px; border-radius: 999px; padding: 2px 8px; background: color-mix(in srgb, var(--brand, #23d3ac) 18%, transparent); color: var(--foreground, inherit); margin-left: 8px; vertical-align: middle; }
+  .sticky-actions { margin-top: -6px; margin-bottom: 14px; }
+</style>
+</head>
+<body>
+<div class="demo">
+  <div class="demo-bar">
+    <div class="variants" id="variants"></div>
+    <div class="meta">
+      <span>Адрес: <code id="url"></code></span>
+      <span>Запросов к Horizon: <span class="req" id="req">0</span> <span class="small">(лимит 100 / 5 мин)</span></span>
+    </div>
+    <p class="hint" id="hint"></p>
+  </div>
+  <div class="screen" id="screen"><div class="loading" id="loading"><span class="spinner"></span><span id="loadingText">Загрузка…</span></div><div id="page"></div></div>
+</div>
+<script>
+{
+  // ---------- the simulated viewer ----------
+  const BASE = 'MTLRECT', COUNTER = 'EURMTL';
+  const COST = { lookup: 8, orderbook: 12, charts: 2 }; // Horizon requests per load, as in the real code
+  const VARIANTS = [
+    { id: 1, name: '1 · Ссылки', hint: 'Как сейчас, но на каждой странице — заметная кнопка на вторую. Попробуй: График → Стакан → График и следи за счётчиком запросов.' },
+    { id: 2, name: '2 · Всё в одной странице', hint: 'Один экран со всеми блоками друг под другом, грузится сразу всё. Прокручи вниз и взгляни на счётчик.' },
+    { id: 3, name: '3 · Общая шапка, две страницы', hint: 'Общая шапка с выбором пары и вкладками, но за каждой вкладкой — своя страница: переключение = перезагрузка. Попробуй «+ год» → Стакан → Графики.' },
+    { id: 4, name: '4 · Одна страница, вкладки', hint: 'Одна страница: вкладка грузится при первом открытии и помнит состояние. Попробуй «+ год» → Стакан → Графики.' },
+  ];
+  let variant = 1, requests = 0, pair = { base: BASE, counter: COUNTER }, route = 'orderbook', swapped = false;
+  const chartState = () => ({ loaded: false, months: 0 });   // loaded range of the price chart
+  let chart = chartState(), orderbook = { loaded: false };
+  let series = null;
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s);
+  const fmt = (v, d = 4) => v.toLocaleString('ru-RU', { maximumFractionDigits: d });
+  const short = (code) => code.length > 8 ? code.slice(0, 5) + '…' : code;
+
+  function makeSeries(months) {
+    // a plausible price path, oldest first
+    const n = 160 + months * 28;
+    const pts = []; let p = 2.05 + Math.random() * 0.1;
+    for (let i = 0; i < n; i++) { p += (Math.random() - 0.49) * 0.08 + (i > n - 12 ? 0.01 : 0); p = Math.max(1.8, Math.min(6.3, p)); pts.push({ p, v: Math.random() < 0.08 ? 500 + Math.random() * 2800 : 20 + Math.random() * 120, c: 2 + Math.floor(Math.random() * 60) }); }
+    return pts;
+  }
+  function makeBook() {
+    const mid = 3.0009, rows = [];
+    for (let i = 0; i < 9; i++) {
+      rows.push({ side: 'ask', price: mid * (1 + 0.002 + i * 0.004 + Math.random() * 0.002), amount: 40 + Math.random() * 900 });
+      rows.push({ side: 'bid', price: mid * (1 - 0.002 - i * 0.004 - Math.random() * 0.002), amount: 40 + Math.random() * 900 });
+    }
+    return rows;
+  }
+  const book = makeBook();
+
+  // ---------- drawing ----------
+  function canvas(el, h) { const c = document.createElement('canvas'); c.width = 640; c.height = h; c.style.height = h + 'px'; el.appendChild(c); return c.getContext('2d'); }
+  const css = (name, fallback) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+  function line(ctx, pts, color, fill, clear = true) {
+    const w = ctx.canvas.width, h = ctx.canvas.height; if (clear) ctx.clearRect(0, 0, w, h);
+    const min = Math.min(...pts) * 0.985, max = Math.max(...pts) * 1.015;
+    const y = (v) => h - 8 - (v - min) / (max - min) * (h - 16), x = (i) => 8 + i / (pts.length - 1) * (w - 16);
+    ctx.beginPath(); ctx.moveTo(x(0), y(pts[0]));
+    for (let i = 1; i < pts.length - 1; i++) { const mx = (x(i) + x(i + 1)) / 2, my = (y(pts[i]) + y(pts[i + 1])) / 2; ctx.quadraticCurveTo(x(i), y(pts[i]), mx, my); }
+    ctx.lineTo(x(pts.length - 1), y(pts[pts.length - 1]));
+    ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.stroke();
+    if (fill) { ctx.lineTo(x(pts.length - 1), h); ctx.lineTo(x(0), h); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); }
+  }
+  function bars(ctx, vals, colorA, colorB) {
+    const w = ctx.canvas.width, h = ctx.canvas.height; ctx.clearRect(0, 0, w, h);
+    const bw = w / vals.length, max = Math.max(...vals);
+    vals.forEach((v, i) => { const bh = v / max * (h - 10); ctx.fillStyle = i % 2 ? colorB : colorA; ctx.fillRect(i * bw, h - bh, Math.max(1, bw - 1), bh); });
+  }
+  function grid(ctx) { const w = ctx.canvas.width, h = ctx.canvas.height; ctx.strokeStyle = css('--border', '#ddd'); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, h - 1); ctx.lineTo(w, h - 1); ctx.stroke(); }
+
+  // ---------- blocks ----------
+  function selector(withSwap, withTabs) {
+    return `
+      <div class="field">
+        <div class="row between"><label>Выберите пару</label>${withSwap ? '<button class="btn outline" data-act="swap">Поменять местами</button>' : ''}</div>
+        <div class="control"><div class="select">${short(pair.base)} → ${short(pair.counter)} (${short(pair.counter)}) ▾</div></div>
+      </div>
+      <div class="field">
+        <label>Или введите вручную (CODE-ISSUER)</label>
+        <div class="control"><div class="input muted">XLM или CODE-ISSUER</div><button class="btn primary">Показать</button></div>
+      </div>
+      ${withTabs ? `
+      <div class="tabs wide" style="margin-top:4px">
+        <button data-act="tab" data-tab="orderbook" class="${route === 'orderbook' ? 'on' : ''}">Стакан</button>
+        <button data-act="tab" data-tab="charts" class="${route === 'charts' ? 'on' : ''}">Графики</button>
+      </div>` : ''}`;
+  }
+  function poolBox() {
+    return `<div class="card"><h6 class="center">Ликвидити-пул для пары</h6><div class="center small">Пул: <span class="mono">6f3a…9c1d</span><br><span class="mono">38 210 ${pair.base}</span> · <span class="mono">114 900 ${pair.counter}</span><br><span class="green mono">1 ${pair.base} = 3.0012 ${pair.counter}</span><br><span class="red mono">1 ${pair.counter} = 0.3332 ${pair.base}</span></div></div>`;
+  }
+  function swapQuotes() {
+    const row = (send, recv, price, cls) => `<tr><td class="mono">${send}</td><td class="r mono">${recv}</td><td class="r mono ${cls}">${price}</td></tr>`;
+    return `<div class="card"><h6 class="center">Свап стакан</h6>
+      <div class="center small" style="margin-bottom:8px">Средняя цена свапа: <b class="mono">3.0010</b> · Средняя цена по стакану: <b class="mono">3.0009</b></div>
+      <div class="grid2">
+        <div><div class="center small"><b>Из ${pair.base}</b></div><table class="t"><tr><th>Отправить</th><th class="r">Получить</th><th class="r">Цена</th></tr>${row(1, 2.9991, 2.9991, 'green')}${row(10, 29.97, 2.997, 'green')}${row(100, 299.1, 2.991, 'green')}${row(1000, 2972, 2.972, 'green')}</table></div>
+        <div><div class="center small"><b>Из ${pair.counter}</b></div><table class="t"><tr><th>Отправить</th><th class="r">Получить</th><th class="r">Цена</th></tr>${row(1, 0.3334, 0.3334, 'red')}${row(10, 3.331, 0.3331, 'red')}${row(100, 33.28, 0.3328, 'red')}${row(1000, 331.9, 0.3319, 'red')}</table></div>
+      </div></div>`;
+  }
+  function orderTable() {
+    const asks = book.filter((r) => r.side === 'ask').sort((a, b) => b.price - a.price).slice(0, 7);
+    const bids = book.filter((r) => r.side === 'bid').sort((a, b) => b.price - a.price).slice(0, 7);
+    const tr = (r) => `<tr class="ob-row ${r.side}"><td>${fmt(r.amount, 2)}</td><td class="c ${r.side === 'bid' ? 'green' : 'red'}">${r.price.toFixed(7)}</td><td class="r muted">${fmt(r.amount * r.price, 2)}</td></tr>`;
+    return `<div class="card"><div class="row between" style="margin-bottom:8px"><h6 style="margin:0">Стакан</h6><span class="row small">Шаг <span class="select" style="flex:0 0 auto;padding:3px 8px">Авто ▾</span></span></div>
+      <table class="t"><tr><th>Объем (${pair.base})</th><th class="c">Цена (${pair.counter})</th><th class="r">Сумма (${pair.counter})</th></tr></table>
+      <div class="ob-scroll"><table class="t">${asks.map(tr).join('')}</table><div class="spread"><span class="mono">3.0009000</span><span>0.13%</span></div><table class="t">${bids.map(tr).join('')}</table></div></div>`;
+  }
+  function depthCharts() {
+    return `<div class="card"><div class="row between" style="margin-bottom:8px"><h6 style="margin:0">Ликвидность по уровням (топ 20)</h6><label class="small"><input type="checkbox"> Лог шкала</label></div><div class="chart" data-draw="levels"></div></div>
+      <div class="card"><div class="row between" style="margin-bottom:8px"><h6 style="margin:0">Влияние объема на цену (ср. цена vs объем)</h6><label class="small"><input type="checkbox"> Выровнять шкалу</label></div><div class="chart" data-draw="impact"></div></div>`;
+  }
+  function archiveBanner() {
+    return `<div class="banner">Для этой пары есть расширенный архив: история с 2 января 2023. Данные, которых уже нет в Horizon, берутся из открытого архива <b>Montelibero/MTLHistory</b>.</div>`;
+  }
+  function rangeLabel() {
+    if (!chart.months) return 'последние ~8 дней (по умолчанию)';
+    if (chart.months >= 47) return 'вся история, с января 2023';
+    return chart.months === 1 ? 'с прошлого месяца' : `последние ${chart.months} месяцев`;
+  }
+  function chartsBlock(opts = {}) {
+    return `${opts.banner ? archiveBanner() : ''}
+      <div class="tabs" style="margin-bottom:12px"><button>15m</button><button class="on">1h</button><button>1d</button></div>
+      <div class="card"><h6 class="center">Цена</h6><div class="row small center" style="justify-content:center;margin-bottom:6px"><span class="green">▬</span> Цена (${pair.counter}) <span class="pill" id="rangePill">Загружено: ${rangeLabel()}</span></div><div class="chart" data-draw="price"></div></div>
+      <div class="card"><div class="row between" style="margin-bottom:8px"><h6 style="margin:0">Объем</h6><label class="small"><input type="checkbox"> Логарифмическая шкала</label></div><div class="chart" data-draw="volume"></div></div>
+      <div class="card"><h6 class="center">Количество сделок</h6><div class="chart" data-draw="count"></div></div>
+      <div class="center sticky-actions"><span class="row" style="justify-content:center"><button class="btn" data-act="more" data-m="1">+ месяц</button><button class="btn" data-act="more" data-m="12">+ год</button><button class="btn" data-act="more" data-m="47">Вся история</button></span><div class="status" id="chartStatus"></div></div>
+      ${chart.months ? '<div class="note">Часть данных на графике загружена из открытого архива <b>Montelibero/MTLHistory</b>.</div>' : ''}`;
+  }
+  function crossLink(target) {
+    return target === 'orderbook'
+      ? `<div class="card row between" style="padding:12px 16px"><span><b>Ссылка (вариант 1):</b> на этой странице — только график. Стакан этой же пары — отдельной страницей.</span><button class="btn dark" data-act="nav" data-to="orderbook">Открыть стакан пары →</button></div>`
+      : `<div class="card row between" style="padding:12px 16px"><span><b>Ссылка (вариант 1):</b> на этой странице — только стакан. График этой же пары — отдельной страницей.</span><button class="btn dark" data-act="nav" data-to="charts">Открыть график пары →</button></div>`;
+  }
+
+  // ---------- pages ----------
+  function renderPage() {
+    const p = $('page');
+    const back = `<div style="margin-bottom:12px"><span class="btn outline">Назад к Ассету</span></div>`;
+    let html = '';
+    if (variant === 1) {
+      html = back + (route === 'orderbook'
+        ? `<div class="card"><h1>Стакан <span class="dim">${pair.base}</span></h1>${selector(false, false)}</div>${crossLink('charts')}${orderTable()}${swapQuotes()}${poolBox()}${depthCharts()}`
+        : `<div class="card"><h1>Графики <span class="dim">${pair.base}</span></h1>${selector(false, false)}</div>${crossLink('orderbook')}${chartsBlock({ banner: true })}`);
+      $('url').textContent = `/asset/${pair.base}/charts?counter=${pair.counter}`.replace('/charts', route === 'charts' ? '/charts' : '/orderbook');
+    } else if (variant === 2) {
+      html = back + `<div class="card"><h1>Пара <span class="dim">${pair.base} → ${pair.counter}</span></h1>${selector(true, false)}</div>${poolBox()}${swapQuotes()}${orderTable()}${depthCharts()}${chartsBlock({ banner: true })}`;
+      $('url').textContent = `/asset/${pair.base}/orderbook?counter=${pair.counter}  (один адрес, всё сразу)`;
+    } else if (variant === 3 || variant === 4) {
+      html = back + `<div class="card"><h1>${variant === 3 ? (route === 'orderbook' ? 'Стакан' : 'Графики') : 'Пара'} <span class="dim">${pair.base}${variant === 4 ? ' → ' + pair.counter : ''}</span></h1>${selector(true, true)}</div>`;
+      if (variant === 3) {
+        html += route === 'orderbook' ? poolBox() + swapQuotes() + orderTable() + depthCharts() : chartsBlock({ banner: true });
+        $('url').textContent = `/asset/${pair.base}/${route === 'orderbook' ? 'orderbook' : 'charts'}?counter=${pair.counter}  (два адреса, две страницы)`;
+      } else {
+        if (route === 'orderbook') html += orderbook.loaded ? poolBox() + swapQuotes() + orderTable() + depthCharts() : '<div class="card lazy"><span class="spinner"></span> Загрузка стакана…</div>';
+        else html += chart.loaded ? chartsBlock({ banner: true }) : '<div class="card lazy"><span class="spinner"></span> Загрузка графика…</div>';
+        $('url').textContent = `/asset/${pair.base}/pair?counter=${pair.counter}&tab=${route}  (один адрес, вкладки)`;
+      }
+    }
+    p.innerHTML = html;
+    p.querySelectorAll('[data-draw]').forEach((el) => {
+      const kind = el.dataset.draw;
+      if (kind === 'price') line(canvas(el, 260), series.map((s) => s.p), css('--brand', '#2bb3a3'), 'rgba(43,179,163,.12)');
+      if (kind === 'volume') { const ctx = canvas(el, 160); grid(ctx); bars(ctx, series.map((s) => s.v), 'rgba(54,162,235,.75)', 'rgba(54,162,235,.55)'); }
+      if (kind === 'count') { const ctx = canvas(el, 120); grid(ctx); bars(ctx, series.map((s) => s.c), 'rgba(255,159,64,.75)', 'rgba(255,159,64,.55)'); }
+      if (kind === 'levels') { const ctx = canvas(el, 200); grid(ctx); const vals = [...Array(20)].map((_, i) => 150 * Math.exp(-i / 6)); bars(ctx, vals.reverse().concat([0], vals), 'rgba(32,185,107,.6)', 'rgba(255,79,109,.6)'); }
+      if (kind === 'impact') { const ctx = canvas(el, 200); grid(ctx); const n = 60, pts = [...Array(n)].map((_, i) => 3.0009 * (1 - i / n * 0.08)); line(ctx, pts, css('--success', '#20b96b')); const pts2 = pts.map((v) => 3.0009 * 2 - v); line(ctx, pts2, css('--destructive', '#ff4f6d'), null, false); }
+    });
+    $('hint').textContent = VARIANTS[variant - 1].hint + (variant === 3 && chart.months && route === 'charts' ? ' (диапазон графика сбросился: страница перезагрузилась)' : '');
+  }
+  function addRequests(n) { requests += n; const el = $('req'); el.textContent = requests; el.classList.toggle('hot', requests > 100); }
+  function reload(text, cost, then) {
+    const l = $('loading'); $('loadingText').textContent = text; l.classList.add('on');
+    setTimeout(() => { l.classList.remove('on'); then(); }, 550);
+  }
+  function loadVariant(id) {
+    variant = id; requests = 0; chart = chartState(); orderbook = { loaded: false }; series = makeSeries(0);
+    $('req').textContent = '0'; $('req').classList.remove('hot');
+    document.querySelectorAll('.vbtn').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.v === id)));
+    route = (id === 1) ? 'charts' : 'orderbook';
+    $('loading').classList.add('on'); $('loadingText').textContent = 'Загрузка страницы…'; $('page').innerHTML = '';
+    setTimeout(() => {
+      $('loading').classList.remove('on');
+      addRequests(COST.lookup);
+      if (id === 1 || id === 3) { addRequests(route === 'orderbook' ? COST.orderbook : COST.charts); if (route === 'charts') chart.loaded = true; else orderbook.loaded = true; }
+      if (id === 2) { addRequests(COST.orderbook + COST.charts); chart.loaded = true; orderbook.loaded = true; }
+      if (id === 4) { addRequests(COST.orderbook); orderbook.loaded = true; }
+      renderPage();
+    }, 550);
+  }
+
+  // ---------- events ----------
+  $('variants').innerHTML = VARIANTS.map((v) => `<button class="vbtn" data-v="${v.id}" aria-pressed="${v.id === 1}">${v.name}</button>`).join('');
+  $('variants').addEventListener('click', (e) => { const b = e.target.closest('.vbtn'); if (b) loadVariant(+b.dataset.v); });
+  $('screen').addEventListener('click', (e) => {
+    const el = e.target.closest('[data-act]'); if (!el) return;
+    const act = el.dataset.act;
+    if (act === 'swap') { pair = { base: pair.counter, counter: pair.base }; series = makeSeries(chart.months); renderPage(); return; }
+    if (act === 'more') {
+      chart.months = Math.min(47, chart.months + +el.dataset.m); series = makeSeries(chart.months);
+      renderPage(); $('chartStatus').textContent = 'Загрузка архива: 12 из 12 мес.'; setTimeout(() => { const s = $('chartStatus'); if (s) s.textContent = ''; }, 600);
+      return;
+    }
+    if (act === 'nav') { // variant 1: a real navigation to the other page
+      const to = el.dataset.to; chart = chartState(); orderbook = { loaded: false };
+      reload('Переход на другую страницу…', 0, () => { route = to; addRequests(COST.lookup + (to === 'orderbook' ? COST.orderbook : COST.charts)); if (to === 'charts') chart.loaded = true; else orderbook.loaded = true; series = makeSeries(0); renderPage(); });
+      return;
+    }
+    if (act === 'tab') {
+      const to = el.dataset.tab; if (to === route) return;
+      if (variant === 3) { // another page: everything reloads, the chart range is lost
+        chart = chartState(); orderbook = { loaded: false };
+        reload('Перезагрузка страницы…', 0, () => { route = to; addRequests(COST.lookup + (to === 'orderbook' ? COST.orderbook : COST.charts)); if (to === 'charts') chart.loaded = true; else orderbook.loaded = true; series = makeSeries(0); renderPage(); });
+      } else { // one page: lazy on first open, then instant
+        route = to; renderPage();
+        const first = to === 'orderbook' ? !orderbook.loaded : !chart.loaded;
+        if (first) setTimeout(() => { addRequests(to === 'orderbook' ? COST.orderbook : COST.charts); if (to === 'orderbook') orderbook.loaded = true; else chart.loaded = true; series = makeSeries(chart.months); renderPage(); }, 550);
+      }
+      return;
+    }
+  });
+  loadVariant(1);
+}
+</script>
+</body>
+</html>

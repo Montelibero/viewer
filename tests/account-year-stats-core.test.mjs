@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   addOperation,
   createYearStats,
+  createYearReport,
   deriveYearStats,
   formatAmount,
   yearBounds,
@@ -234,4 +235,32 @@ test('activity, operation types, failure rate and streaks use UTC dates', () => 
   assert.equal(derived.failureRate, 20);
   assert.equal(stats.operationTypes.get('payment'), 3);
   assert.equal(stats.operationTypes.get('manage_data'), 2);
+});
+
+test('incoming payments do not extend personal streaks or change recipient rankings', () => {
+  const report = createYearReport('2026', ACCOUNT);
+  for (const day of [1, 2, 3]) {
+    const from = day === 2 ? BOB : ACCOUNT;
+    report.add(operation({ ...NATIVE, from, to: from === BOB ? ACCOUNT : CAROL,
+      amount: '3', created_at: '2026-01-0' + day + 'T12:00:00Z' }));
+  }
+  assert.equal(deriveYearStats(report.own).longestStreak, 1);
+  assert.equal(deriveYearStats(report.all).longestStreak, 3);
+  assert.equal(report.incoming.total, 1);
+  assert.equal(report.own.counterparties.has(BOB), false);
+  assert.equal(report.all.flowAssets.get('native').sentCount, 2);
+  assert.equal(report.all.flowAssets.get('native').receivedCount, 1);
+});
+
+test('self swaps are personal, failed receipts are not incoming, and operation source wins', () => {
+  const report = createYearReport('2026', ACCOUNT);
+  report.add(operation({ ...USD, type: 'path_payment_strict_send', source_asset_type: 'native',
+    from: ACCOUNT, to: ACCOUNT, amount: '4', source_amount: '2' }));
+  report.add(operation({ from: BOB, to: ACCOUNT, transaction_successful: false }));
+  report.add(operation({ type: 'manage_data', source_account: ACCOUNT, transaction: joinedFee('x', 100, BOB) }));
+  assert.equal(report.all.total, 3);
+  assert.equal(report.own.total, 2);
+  assert.equal(report.own.swaps, 1);
+  assert.equal(report.incoming.total, 0);
+  assert.equal(report.own.counterparties.size, 0);
 });

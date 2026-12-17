@@ -1,71 +1,52 @@
-<section class="section">
-  <div class="container">
-
-    <div class="mb-4">
-      <a class="button is-small is-light" href="/" data-i18n="back-home">На главную</a>
+<section class="ops-view">
+  <div class="ops-content">
+    <div class="ops-head mb-4">
+      <a href="/" data-i18n="back-home"></a>
+      <button id="ops-theme" data-i18n-aria-label="theme">◐</button>
     </div>
-
-    <!-- HEADER -->
+    <div class="ops-head mb-5">
+      <div>
+        <h1 class="title is-4 mb-2" data-i18n="header-title"></h1>
+        <p class="is-mono" id="account-id"></p>
+      </div>
+      <button class="button is-small" id="btn-export-csv" data-i18n="export-csv"></button>
+    </div>
     <div class="box">
-      <div class="level is-mobile">
-        <div class="level-left">
-          <div>
-            <p class="title is-5" data-i18n="header-title">Операции аккаунта</p>
-            <p class="subtitle is-7" id="account-id">—</p>
-          </div>
+      <div class="ops-tabs">
+        <button data-kind="all" data-i18n="ops-all" aria-pressed="true"></button>
+        <button data-kind="in" data-i18n="ops-in" aria-pressed="false"></button>
+        <button data-kind="out" data-i18n="ops-out" aria-pressed="false"></button>
+        <button data-kind="swap" data-i18n="ops-swap" aria-pressed="false"></button>
+        <button data-kind="other" data-i18n="ops-other" aria-pressed="false"></button>
+      </div>
+      <div class="ops-search">
+        <input class="input" type="search" id="ops-query" data-i18n-placeholder="query" data-i18n-aria-label="query">
+        <button class="button" id="ops-toggle" aria-expanded="false" aria-controls="ops-filters" data-i18n="filters-title"></button>
+      </div>
+      <div id="ops-filters" class="mt-4" hidden>
+        <div class="ops-fields">
+          <label><span data-i18n="filter-asset-label"></span><input class="input is-small" id="filter-asset" placeholder="MTL"></label>
+          <label><span data-i18n="min"></span><input class="input is-small" id="ops-min" inputmode="decimal"></label>
+          <label><span data-i18n="max"></span><input class="input is-small" id="ops-max" inputmode="decimal"></label>
+          <label><span data-i18n="kind"></span><select class="input is-small" id="ops-kind"><option value="" data-i18n="ops-all"></option></select></label>
         </div>
-        <div class="level-right">
-          <span class="tag is-info is-light" id="status-label">Loading…</span>
+        <details class="mt-3">
+          <summary data-i18n="advanced"></summary>
+          <label><span data-i18n="filter-amount-label"></span><input class="input is-small" id="filter-amount"></label>
+          <label><span data-i18n="filter-type-label"></span><input class="input is-small" id="filter-type"></label>
+          <label><input type="checkbox" id="filter-source"> <span data-i18n="filter-source-label"></span></label>
+        </details>
+        <p class="help is-danger is-hidden" id="filter-error"></p>
+        <div class="buttons mt-3">
+          <button class="button is-primary is-small" id="btn-apply-filter" data-i18n="btn-apply-filter"></button>
+          <button class="button is-light is-small" id="btn-clear-filter" data-i18n="btn-clear-filter"></button>
         </div>
       </div>
     </div>
-
-    <!-- FILTERS -->
-    <div class="box">
-      <p class="title is-6" data-i18n="filters-title">Фильтры</p>
-      <div class="columns is-multiline is-mobile">
-        <div class="column is-12-mobile is-4-tablet">
-          <label class="label is-size-7" data-i18n="filter-amount-label">Сумма (25, >25, <1000)</label>
-          <input class="input is-small"
-                 type="text"
-                 id="filter-amount"
-                 data-i18n-placeholder="filter-amount-placeholder"
-                 placeholder="например >25">
-        </div>
-        <div class="column is-12-mobile is-4-tablet">
-          <label class="label is-size-7" data-i18n="filter-asset-label">Актив (код)</label>
-          <input class="input is-small"
-                 type="text"
-                 id="filter-asset"
-                 data-i18n-placeholder="filter-asset-placeholder"
-                 placeholder="USDM">
-        </div>
-        <div class="column is-12-mobile is-4-tablet">
-          <label class="label is-size-7" data-i18n="filter-type-label">Тип (+payment, -data, +payment -data)</label>
-          <input class="input is-small"
-                 type="text"
-                 id="filter-type"
-                 data-i18n-placeholder="filter-type-placeholder"
-                 placeholder="+payment -data">
-        </div>
-      </div>
-      <div class="field mt-2">
-        <label class="checkbox is-size-7">
-          <input type="checkbox" id="filter-source">
-          <span data-i18n="filter-source-label">Только исходящие (source операции/транзакции — этот аккаунт)</span>
-        </label>
-      </div>
-      <p class="help is-danger is-hidden" id="filter-error"></p>
-      <div class="buttons mt-2">
-        <button class="button is-primary is-small" id="btn-apply-filter" data-i18n="btn-apply-filter">
-          Фильтр (загрузить 200)
-        </button>
-        <button class="button is-light is-small" id="btn-clear-filter" data-i18n="btn-clear-filter">
-          Сбросить
-        </button>
-      </div>
+    <div class="ops-head mb-3">
+      <span id="status-label" role="status"></span>
+      <small data-i18n="newest"></small>
     </div>
-
     <!-- ERROR MESSAGE -->
     <article class="message is-danger is-hidden" id="error-box">
       <div class="message-header">
@@ -78,21 +59,9 @@
     <progress class="progress is-small is-primary is-hidden"
               max="100" id="loader" data-i18n="loader-text">Загрузка</progress>
 
-    <!-- OPERATIONS LIST -->
-    <div id="operations-container">
-      <!-- cards -->
+    <div class="box p-0" id="operations-container"></div>
+    <div class="has-text-centered">
+      <button class="button" id="btn-load-more" data-i18n="load-more"></button>
     </div>
-
-    <div class="has-text-centered mt-4">
-      <div class="buttons is-centered">
-        <button class="button is-link is-light" id="btn-load-more" data-i18n="load-more">
-          Загрузить ещё
-        </button>
-        <button class="button is-info is-light" id="btn-export-csv" data-i18n="export-csv">
-          Экспорт в CSV
-        </button>
-      </div>
-    </div>
-
   </div>
 </section>

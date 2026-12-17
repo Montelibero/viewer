@@ -96,6 +96,69 @@ export async function init(params, i18n) {
     };
     const xBalanceToggle6 = document.getElementById('depth-x-balance-6');
 
+    const root = document.querySelector('.book-view');
+    const get = id => root.querySelector('#' + id);
+    const tabs = root.querySelectorAll('[data-book]');
+    const sides = root.querySelectorAll('[data-side]');
+    let side = 'all';
+    let chartLoad;
+    const format = new Intl.NumberFormat(i18n.lang(), { maximumFractionDigits: 7 });
+
+    get('book-theme').onclick = () => {
+      const html = document.documentElement;
+      const dark = html.dataset.theme ? html.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+      html.dataset.theme = dark ? 'light' : 'dark';
+    };
+
+    async function drawDepth(run = runId) {
+      if (get('book-depth').hidden) return;
+      const status = get('chart-status');
+      if (!lastBids.length && !lastAsks.length) {
+        destroyCharts();
+        status.textContent = t('empty');
+        return;
+      }
+      status.textContent = t('loading');
+      try {
+        chartLoad ??= loadChartJs();
+        await chartLoad;
+        if (!isCurrent(run) || get('book-depth').hidden) return;
+        renderCharts(lastBids, lastAsks);
+        status.textContent = '';
+      } catch {
+        chartLoad = null;
+        status.textContent = t('chart-error');
+      }
+    }
+
+    function showSide() {
+      asksBody.parentElement.hidden = side === 'bids';
+      bidsBody.parentElement.hidden = side === 'asks';
+      get('book-empty').hidden = (side !== 'asks' && lastBids.length > 0) ||
+        (side !== 'bids' && lastAsks.length > 0);
+      get('level-info').textContent = '';
+      const scroll = spreadEl.parentElement;
+      scroll.scrollTop = spreadEl.offsetTop - (scroll.clientHeight - spreadEl.offsetHeight) / 2;
+    }
+
+    for (const tab of tabs) {
+      tab.onclick = () => {
+        for (const button of tabs) {
+          button.setAttribute('aria-pressed', String(button === tab));
+          get('book-' + button.dataset.book).hidden = button !== tab;
+        }
+        if (tab.dataset.book === 'depth') drawDepth();
+        if (tab.dataset.book === 'levels') showSide();
+      };
+    }
+    for (const button of sides) {
+      button.onclick = () => {
+        side = button.dataset.side;
+        for (const other of sides) other.setAttribute('aria-pressed', String(other === button));
+        showSide();
+      };
+    }
+
     function showError(msg) {
         if (errorMsg) errorMsg.textContent = msg;
         if (errorBox) errorBox.classList.remove('is-hidden');
@@ -125,7 +188,7 @@ export async function init(params, i18n) {
         if (!toggle) return;
         toggle.addEventListener('change', () => {
             if (lastBids.length || lastAsks.length) {
-                renderCharts(lastBids, lastAsks);
+                drawDepth();
             }
         });
     });
@@ -140,13 +203,30 @@ export async function init(params, i18n) {
     if (xBalanceToggle6) {
         xBalanceToggle6.addEventListener('change', () => {
             if (lastBids.length || lastAsks.length) {
-                renderCharts(lastBids, lastAsks);
+                drawDepth();
             }
         });
     }
 
     function triggerLoad(counter) {
         currentCounter = counter;
+        btnRefresh.disabled = false;
+        baseCodeDisplay.textContent = baseCode + ' / ' + counter.code;
+        container.classList.add('is-hidden');
+        dataAsOf.textContent = t('loading');
+        const assets = get('book-assets');
+        assets.replaceChildren();
+        for (const asset of [{ code: baseCode, issuer: baseIssuer }, counter]) {
+          const line = document.createElement('p');
+          line.textContent = asset.code;
+          if (asset.issuer) {
+            const issuer = document.createElement('a');
+            issuer.href = '/account/' + encodeURIComponent(asset.issuer);
+            issuer.textContent = asset.issuer;
+            line.append(' · ', issuer);
+          }
+          assets.append(line);
+        }
         loadData();
     }
 
@@ -155,12 +235,9 @@ export async function init(params, i18n) {
         if (!currentCounter) return;
         const run = ++runId;
         clearError();
-        container.classList.remove('is-hidden');
         if (btnRefresh) btnRefresh.classList.add('is-loading');
 
         try {
-            await loadChartJs();
-            if (!isCurrent(run)) return;
 
             const params = new URLSearchParams();
             if (baseCode === 'XLM') {
@@ -184,6 +261,7 @@ export async function init(params, i18n) {
             const entry = await cachedFetchJson(url, { ttlMs: CACHE_MS.book, maxAgeMs: CACHE_MS.maxAge, force });
             if (!isCurrent(run)) return;
             const data = entry.data;
+            container.classList.remove('is-hidden');
             renderDataAsOf(entry);
 
             // In Stellar, orderbook bids return the amount of the counter asset.
@@ -193,14 +271,17 @@ export async function init(params, i18n) {
                 const price = parseFloat(bid.price);
                 const amount = parseFloat(bid.amount);
                 const baseAmount = price > 0 ? (amount / price) : 0;
-                return { ...bid, amount: baseAmount.toFixed(7) };
+                return { ...bid, amount: baseAmount, value: amount };
             });
 
             renderOrderbook(normalizedBids, data.asks || [], force, run);
 
         } catch (e) {
             console.error(e);
-            if (isCurrent(run)) showError(t('error-load'));
+            if (isCurrent(run)) {
+              if (container.classList.contains('is-hidden')) dataAsOf.textContent = '';
+              showError(t('error-load'));
+            }
         } finally {
             if (isCurrent(run) && btnRefresh) btnRefresh.classList.remove('is-loading');
         }
@@ -223,7 +304,7 @@ export async function init(params, i18n) {
         if (obTotalCode) obTotalCode.textContent = currentCounter ? shorten(currentCounter.code) : '';
 
         renderOrderbookTables(bids, asks);
-        renderCharts(bids, asks);
+        drawDepth(run);
         renderSwapQuotes(bids, asks, force, run);
         renderPoolForPair(force, run);
     }
@@ -233,6 +314,8 @@ export async function init(params, i18n) {
         const content = document.getElementById('pool-content');
         if (!box || !content || !currentCounter) return;
         box.classList.add('is-hidden');
+        const poolStatus = get('pool-status');
+        poolStatus.textContent = t('loading');
 
         const baseAsset = getAssetDetails(baseCode, baseIssuer);
         const counterAsset = getAssetDetails(currentCounter.code, currentCounter.issuer);
@@ -245,6 +328,7 @@ export async function init(params, i18n) {
             const entry = await cachedFetchJson(url, { ttlMs: CACHE_MS.pool, maxAgeMs: CACHE_MS.maxAge, force });
             if (!isCurrent(run)) return;
             const pools = entry.data?._embedded?.records || [];
+            poolStatus.textContent = t('no-pool');
             if (!pools.length) return;
 
             // Pick the pool with the largest reserve of the base asset (the cached array stays as it is)
@@ -284,8 +368,10 @@ export async function init(params, i18n) {
                 ${reservesHtml}
                 ${priceHtml}
             `;
+            poolStatus.textContent = '';
             box.classList.remove('is-hidden');
         } catch (e) {
+            if (isCurrent(run)) poolStatus.textContent = t('pool-error');
             console.warn('pool lookup failed', e);
         }
     }
@@ -327,22 +413,28 @@ export async function init(params, i18n) {
             const price = parseFloat(item.price);
             const amount = parseFloat(item.amount);
 
+            // Keep the original quote value even when the displayed price is grouped.
+            const value = item.value ?? amount * price;
             // Round price to step
             // For bids: round down (floor) - buyer wants lower price
             // For asks: round up (ceil) - seller wants higher price
             let groupPrice;
             if (isBid) {
-                groupPrice = Math.floor(price / step) * step;
+                groupPrice = Math.floor(price / step + 1e-9) * step;
             } else {
-                groupPrice = Math.ceil(price / step) * step;
+                groupPrice = Math.ceil(price / step - 1e-9) * step;
             }
 
+            // A coarse step must not turn a positive bid into a zero price.
+            if (groupPrice <= 0) groupPrice = price;
             const key = groupPrice.toFixed(10);
             if (groups.has(key)) {
                 const existing = groups.get(key);
+                existing.value += value;
                 existing.amount = (parseFloat(existing.amount) + amount).toString();
             } else {
                 groups.set(key, {
+                    value,
                     price: groupPrice.toString(),
                     amount: amount.toString()
                 });
@@ -383,6 +475,15 @@ export async function init(params, i18n) {
 
         // Update spread display (use original data for accurate spread)
         renderSpread(bids, asks);
+        const total = maxBidTotal + maxAskTotal;
+        get('book-ratio').hidden = !total;
+        if (total) {
+          const buy = 100 * maxBidTotal / total;
+          get('bid-share').textContent = t('bids') + ' ' + buy.toFixed(1) + '%';
+          get('ask-share').textContent = t('asks') + ' ' + (100 - buy).toFixed(1) + '%';
+          root.querySelector('.book-track div').style.width = buy + '%';
+        }
+        showSide();
     }
 
     function calculateTotals(list) {
@@ -391,7 +492,7 @@ export async function init(params, i18n) {
         list.forEach(item => {
             const amount = parseFloat(item.amount);
             const price = parseFloat(item.price);
-            sum += amount * price;
+            sum += item.value ?? amount * price;
             totals.push(sum);
         });
         return totals;
@@ -403,6 +504,8 @@ export async function init(params, i18n) {
         const bestBid = bids.length > 0 ? parseFloat(bids[0].price) : null;
         const bestAsk = asks.length > 0 ? parseFloat(asks[0].price) : null;
 
+        get('best-bid').textContent = bestBid ? bestBid.toFixed(7) : '—';
+        get('best-ask').textContent = bestAsk ? bestAsk.toFixed(7) : '—';
         if (bestBid && bestAsk) {
             const midPrice = (bestBid + bestAsk) / 2;
             const spreadPercent = ((bestAsk - bestBid) / midPrice) * 100;
@@ -410,9 +513,11 @@ export async function init(params, i18n) {
             spreadPriceEl.textContent = midPrice.toFixed(7);
             spreadPercentEl.textContent = `${spreadPercent.toFixed(2)}%`;
         } else {
-            spreadPriceEl.textContent = '--';
-            spreadPercentEl.textContent = '';
+            spreadPriceEl.textContent = '—';
+            spreadPercentEl.textContent = '—';
         }
+        get('book-mid').textContent = spreadPriceEl.textContent;
+        get('book-spread').textContent = spreadPercentEl.textContent;
     }
 
     function renderTable(list, tbody, isBid, maxTotal, reverse) {
@@ -424,7 +529,7 @@ export async function init(params, i18n) {
         list.forEach(item => {
             const amount = parseFloat(item.amount);
             const price = parseFloat(item.price);
-            const total = amount * price;  // per-row total
+            const total = item.value ?? amount * price;
             cumSum += total;
             rows.push({ amount, price, total, cumSum });
         });
@@ -445,23 +550,28 @@ export async function init(params, i18n) {
 
             // Amount column
             const aCell = document.createElement('td');
-            aCell.className = 'is-mono';
+            aCell.className = 'has-text-right is-mono';
             aCell.textContent = item.amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 7 });
 
             // Price column (colored)
             const pCell = document.createElement('td');
-            pCell.className = 'has-text-centered is-mono';
+            pCell.className = 'is-mono has-text-weight-semibold';
             pCell.classList.add(isBid ? 'has-text-success' : 'has-text-danger');
             pCell.textContent = item.price.toFixed(7);
 
-            // Total column (per-row value in counter asset: amount * price)
             const tCell = document.createElement('td');
-            tCell.className = 'has-text-right is-mono has-text-grey-light';
-            tCell.textContent = item.total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 7 });
+            tCell.className = 'has-text-right is-mono';
+            tCell.textContent = format.format(item.cumSum);
 
-            row.appendChild(aCell);
-            row.appendChild(pCell);
-            row.appendChild(tCell);
+            const priceButton = document.createElement('button');
+            priceButton.textContent = pCell.textContent;
+            pCell.replaceChildren(priceButton);
+            row.onclick = () => {
+              get('level-info').textContent = t('level-value') + ' · ' +
+                format.format(item.amount) + ' ' + baseCode + ' / ' +
+                format.format(item.total) + ' ' + currentCounter.code;
+            };
+            row.append(pCell, aCell, tCell);
             tbody.appendChild(row);
         });
     }
@@ -637,7 +747,7 @@ export async function init(params, i18n) {
 
         const bidsLabel = t('bids');
         const asksLabel = t('asks');
-        const volumeLabel = `Volume (${baseCode})`;
+        const volumeLabel = `${t('amount')} (${baseCode})`;
         const logDepth5 = isLogEnabled(logToggles.depth5);
 
         const barBidLevels = sliceLevels(bidLevels, 'bid', LEVEL_BARS);
@@ -701,8 +811,8 @@ export async function init(params, i18n) {
             makeDepthDataset(bidsLabel, impactBidPoints, chartPalette.bidLine, chartPalette.bidFill, { fill: false, tension: 0.2 }),
             makeDepthDataset(asksLabel, impactAskPoints, chartPalette.askLine, chartPalette.askFill, { fill: false, tension: 0.2 })
         ], {
-            xTitle: `Size (${baseCode})`,
-            yTitle: `Avg price (${currentCounter.code})`,
+            xTitle: `${t('amount')} (${baseCode})`,
+            yTitle: `${t('avg-book-price')} (${currentCounter.code})`,
             xMax: xMax,
             tooltipFormatter: (ctx) => `${ctx.dataset.label}: ${formatNumber(ctx.parsed.y, { maximumFractionDigits: 7 })}`
         });
@@ -795,6 +905,8 @@ export async function init(params, i18n) {
 
     async function renderSwapQuotes(bids, asks, force = false, run = runId) {
         if (!swapSellBody || !swapBuyBody || !swapBaseLabel || !swapCounterLabel) return;
+        get('avg-swap-price').textContent = '—';
+        get('avg-book-price').textContent = '—';
         swapSellBody.innerHTML = '';
         swapBuyBody.innerHTML = '';
         if (swapNote) swapNote.classList.add('is-hidden');

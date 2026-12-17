@@ -1,5 +1,5 @@
 import { shorten, getHorizonURL, setPageTitle } from '../common.js';
-import { renderOperationComponent, accountLink, formatStroopAmount, cleanXdrJson } from '../operation-view.js';
+import { renderOperationComponent, renderAccount, accountLink, formatStroopAmount, cleanXdrJson } from '../operation-view.js';
 
 const horizonBase = getHorizonURL();
 const base32Alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -167,11 +167,17 @@ function meaningfulKeys(obj) {
   return Object.keys(obj).filter(k => !['ext', '_attributes'].includes(k));
 }
 
+function qualifyResultCode(opType, code) {
+  const prefix = humanizeCode(opType) + '_';
+  if (code.startsWith(prefix)) code = code.slice(prefix.length);
+  return code === 'SUCCESS' ? code : prefix + code;
+}
+
 function extractInnerResultCode(inner, opType) {
   if (inner === null || inner === undefined) return null;
   if (typeof inner === 'string' || typeof inner === 'number') {
     const code = humanizeCode(inner);
-    return code === 'SUCCESS' ? 'SUCCESS' : `${humanizeCode(opType)}_${code}`;
+    return qualifyResultCode(opType, code);
   }
 
   if (typeof inner !== 'object') return null;
@@ -182,7 +188,7 @@ function extractInnerResultCode(inner, opType) {
   if (!key) return null;
 
   const code = humanizeCode(key);
-  return code === 'SUCCESS' ? 'SUCCESS' : `${humanizeCode(opType)}_${code}`;
+  return qualifyResultCode(opType, code);
 }
 
 function extractOperationResultCode(opResult, opType) {
@@ -254,6 +260,58 @@ function extractResultDetails(decodedResult, tx, txObj, horizonOps) {
   return detail;
 }
 
+function operationName(op, record, t) {
+  const body = typeof op.body === 'string' ? op.body : Object.keys(op.body || {})[0];
+  const key = opTypeKey(record?.type || op.type || body);
+  return key ? t(key, humanizeCode(key)) : t('result-operation-label');
+}
+
+function paymentAmount(record) {
+  const amount = record.amount.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
+  return amount + ' ' + (record.asset_type === 'native' ? 'XLM' : record.asset_code);
+}
+
+function renderOverview(root, tx, ops, records, t) {
+  const payment = records?.[0];
+  if (ops.length === 1 && payment?.type === 'payment') {
+    root.querySelector('#tx-overview').hidden = true;
+    root.querySelector('#tx-payment').hidden = false;
+    root.querySelector('#tx-payment-label').textContent = t(tx.successful ? 'tx-paid' : 'tx-unpaid');
+    const amount = root.querySelector('#tx-amount');
+    amount.textContent = paymentAmount(payment);
+    if (!tx.successful) amount.classList.add('tx-unpaid');
+    if (payment.asset_issuer) {
+      const issuer = document.createElement('a');
+      issuer.href = '/asset/' + encodeURIComponent(payment.asset_code + '-' + payment.asset_issuer);
+      issuer.textContent = shorten(payment.asset_issuer);
+      issuer.title = payment.asset_issuer;
+      amount.append(issuer);
+    }
+    for (const side of ['from', 'to']) {
+      const link = root.querySelector('#tx-' + side);
+      const address = payment[side + '_muxed'] || payment[side];
+      link.href = accountLink(address);
+      link.title = address;
+      link.textContent = shorten(address);
+    }
+    return;
+  }
+
+  const groups = new Map();
+  ops.forEach((op, index) => {
+    const name = operationName(op, records?.[index], t);
+    groups.set(name, (groups.get(name) || 0) + 1);
+  });
+  for (const [label, count] of groups) {
+    const row = document.createElement('p');
+    row.className = 'tx-flex';
+    const total = document.createElement('strong');
+    total.textContent = count;
+    row.append(label, total);
+    root.querySelector('#tx-groups').append(row);
+  }
+}
+
 export async function init(params, i18n) {
     const { t } = i18n;
     const [txHash] = params;
@@ -286,6 +344,12 @@ export async function init(params, i18n) {
     const resultSummaryList = document.getElementById('result-summary-list');
 
     let horizonOps = null;
+    const body = document.getElementById('tx-body');
+    document.getElementById('tx-theme').onclick = () => {
+      const html = document.documentElement;
+      const dark = html.dataset.theme ? html.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+      html.dataset.theme = dark ? 'light' : 'dark';
+    };
 
     if (txHashEl) txHashEl.textContent = txHash;
 
@@ -427,7 +491,21 @@ export async function init(params, i18n) {
                 showTransactionLink: false, // redundant on tx page
                 allowLoadEffects: true
             });
-            operationsList.appendChild(box);
+            const record = horizonOps?.[index];
+            const item = document.createElement('details');
+            const summary = document.createElement('summary');
+            summary.textContent = (index + 1) + '. ' + operationName(op, record, t);
+            if (record?.type === 'payment') {
+              const amount = document.createElement('strong');
+              amount.textContent = paymentAmount(record);
+              if (!tx.successful) amount.className = 'tx-unpaid';
+              summary.append(amount);
+              const route = document.createElement('small');
+              route.textContent = shorten(record.from_muxed || record.from) + ' → ' + shorten(record.to_muxed || record.to);
+              summary.append(route);
+            }
+            item.append(summary, box);
+            operationsList.append(item);
         });
     }
 
@@ -565,7 +643,7 @@ export async function init(params, i18n) {
 
             // Fetch operations for IDs
             try {
-                const opsRes = await fetch(`${horizonBase}/transactions/${encodeURIComponent(txHash)}/operations?limit=200`);
+                const opsRes = await fetch(`${horizonBase}/transactions/${encodeURIComponent(txHash)}/operations?limit=200&include_failed=true`);
                 if (opsRes.ok) {
                     const opsJson = await opsRes.json();
                     horizonOps = opsJson._embedded ? opsJson._embedded.records : [];
@@ -581,14 +659,14 @@ export async function init(params, i18n) {
                 else headerBox.classList.add('is-failed');
             }
 
-            if(ledgerEl) ledgerEl.textContent = tx.ledger ?? '—';
-            if(createdAtEl) createdAtEl.textContent = tx.created_at ?? '—';
-            if(sourceAccountEl) {
-                const srcLink = accountLink(tx.source_account);
-                sourceAccountEl.innerHTML = srcLink
-                    ? `<a class="is-mono" href="${srcLink}">${tx.source_account}</a>`
-                    : (tx.source_account ?? '—');
+            if (tx.ledger) {
+              ledgerEl.href = '/ledger/' + tx.ledger;
+              ledgerEl.textContent = '#' + tx.ledger;
             }
+            if (tx.created_at) {
+              createdAtEl.textContent = new Date(tx.created_at).toLocaleString(i18n.lang(), { timeZone: 'UTC' }) + ' UTC';
+            }
+            sourceAccountEl.innerHTML = renderAccount(tx.source_account, { short: false });
             if(opCountEl) opCountEl.textContent = tx.operation_count ?? '—';
             if(feeChargedEl) feeChargedEl.textContent = `${formatStroopAmount(tx.fee_charged)} XLM`;
 
@@ -661,7 +739,12 @@ export async function init(params, i18n) {
             txObj.successful = successful;
             txObj.source_account = tx.source_account; // ensure source account is available
 
+            renderOverview(body, tx, txObj.operations || [], horizonOps, t);
+            body.querySelector('#tx-result').textContent = decodedResult
+              ? JSON.stringify(decodedResult, null, 2)
+              : tx.result_xdr || statusEl.textContent;
             renderOperations(txObj);
+            body.hidden = false;
             loadSignatures(tx, decodedObj, txObj);
 
         } catch (e) {

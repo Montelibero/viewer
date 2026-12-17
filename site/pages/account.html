@@ -1,70 +1,38 @@
-<section class="section">
-  <div class="container">
-
-    <div class="mb-4 is-flex is-justify-content-space-between is-align-items-center">
-      <a class="button is-small is-light" href="/" data-i18n="back-home">На главную</a>
-      <!-- Language switcher is in the navbar now -->
+<section class="account-view">
+  <div class="account-content">
+    <div class="is-flex is-justify-content-space-between mb-4">
+      <a href="/" data-i18n="back-home"></a>
+      <button id="account-theme" data-i18n-aria-label="theme" data-i18n-title="theme">◐</button>
     </div>
-
-    <!-- HEADER -->
     <div class="box">
-      <div class="level is-mobile">
-        <div class="level-left">
-          <div>
-            <p class="title is-5" data-i18n="header-title">Stellar Account</p>
-            <p class="subtitle is-7" id="network-label" data-i18n="network-mainnet">Mainnet</p>
-          </div>
+      <div class="account-head">
+        <svg width="42" height="42" viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="20" cy="14" r="6"/>
+          <path d="M9 33v-2a9 9 0 0 1 9-9h4a9 9 0 0 1 9 9v2"/>
+        </svg>
+        <div>
+          <h1 class="title is-5 mb-1" id="account-title"></h1>
+          <small data-i18n="network-mainnet"></small>
         </div>
-        <div class="level-right">
-          <span class="tag is-info is-light" id="status-label" data-i18n="status-loading">Loading…</span>
-        </div>
+        <span class="tag is-info is-light" id="status-label" data-i18n="status-loading"></span>
       </div>
-
-      <p class="is-mono account-address" id="account-id-display">—</p>
-
-      <div class="mt-2 buttons">
-        <button class="button is-small is-light" id="copy-btn" data-i18n="copy-address">
-          Скопировать адрес
-        </button>
-        <a class="button is-small is-link is-light"
-           id="btn-bsn"
-           target="_blank"
-           rel="noreferrer">
-          BSN.expert
-        </a>
-        <a class="button is-small is-link is-light"
-           id="btn-scopuly"
-           target="_blank"
-           rel="noreferrer">
-          Scopuly
-        </a>
-        <a class="button is-small is-link is-light"
-           id="btn-stellarchain"
-           target="_blank"
-           rel="noreferrer">
-          StellarChain
-        </a>
-        <a class="button is-small is-link is-light"
-           id="btn-expert"
-           target="_blank"
-           rel="noreferrer">
-          Stellar Expert
-        </a>
+      <div class="account-address-bar">
+        <span class="is-mono account-address" id="account-id-display"></span>
+        <button class="button is-small" id="copy-btn" data-i18n="copy-address"></button>
       </div>
-
-      <div class="mt-3">
-        <p class="is-size-7">
-          <span data-i18n="sequence-label">Sequence</span>: <span id="seq">—</span><br>
-          <span data-i18n="subentries-label">Subentries</span>: <span id="subentries">—</span>
-        </p>
-        <div class="mt-2">
-            <button class="button is-small is-primary is-light" id="btn-estimate" data-i18n="btn-estimate">Оценить балансы</button>
-            <a class="button is-small is-info is-light" id="btn-year-stats" data-i18n="btn-year-rewind"></a>
-            <span class="ml-2 is-size-7 has-text-weight-bold" id="estimate-total"></span>
-        </div>
+      <div class="account-summary">
+        <div>XLM<strong id="xlm-total">—</strong></div>
+        <div><span data-i18n="assets-title"></span><strong id="asset-total">—</strong></div>
+        <div><span data-i18n="pools-title"></span><strong id="pool-total">—</strong></div>
       </div>
+      <div class="account-actions">
+        <a class="button is-small is-primary" id="btn-operations" data-i18n="btn-operations"></a>
+        <a class="button is-small" id="btn-offers" data-i18n="btn-offers"></a>
+        <button class="button is-small is-primary is-light" id="btn-estimate" data-i18n="btn-estimate">Оценить балансы</button>
+        <a class="button is-small is-info is-light" id="btn-year-stats" data-i18n="btn-year-rewind"></a>
+      </div>
+      <div class="has-text-weight-semibold" id="estimate-total" role="status"></div>
     </div>
-
     <!-- ERROR MESSAGE -->
     <article class="message is-danger is-hidden" id="error-box">
       <div class="message-header">
@@ -78,108 +46,92 @@
     <!-- LOADER -->
     <progress class="progress is-small is-primary is-hidden"
               max="100" id="loader" data-i18n="loader-text">Загрузка</progress>
-
-    <!-- BALANCES -->
     <div class="box">
-      <p class="title is-6" data-i18n="balances-title">Балансы</p>
-
-      <div id="balance-native" class="mb-3 balance-grid"></div>
-
-      <hr class="my-3">
-
-      <p class="subtitle is-7 has-text-weight-semibold mb-1" data-i18n="assets-title">Ассеты</p>
-      <div id="balance-assets" class="mb-3 balance-grid">
-        <!-- карточки ассетов -->
+      <div class="account-tabs">
+        <button data-panel="balances" aria-pressed="true"><span data-i18n="balances-title"></span> <small></small></button>
+        <button data-panel="pools" aria-pressed="false"><span data-i18n="pools-title"></span> <small></small></button>
+        <button data-panel="issued" aria-pressed="false"><span data-i18n="issued-tab"></span> <small></small></button>
       </div>
-
-      <p class="subtitle is-7 has-text-weight-semibold mb-1" data-i18n="pools-title">Пулы</p>
-      <div id="balance-pools" class="mb-3 balance-grid">
-        <!-- карточки пулов -->
+      <div class="account-tools">
+        <input type="search" id="asset-filter" class="input is-small" data-i18n-placeholder="filter" data-i18n-aria-label="filter">
+        <label class="checkbox is-size-7"><input type="checkbox" checked id="hide-zero"> <span data-i18n="hide-zero"></span></label>
       </div>
-
-      <p class="subtitle is-7 has-text-weight-semibold mb-1" data-i18n="issued-title">Выпущенные ассеты</p>
-      <div id="balance-issued" class="balance-grid">
-        <!-- карточки выпущенных ассетов -->
+      <div id="panel-balances">
+        <div class="balance-grid" id="balance-native"></div>
+        <div class="balance-grid" id="balance-assets"></div>
       </div>
+      <div id="panel-pools" hidden><div class="balance-grid" id="balance-pools"></div></div>
+      <div id="panel-issued" hidden><div class="balance-grid" id="balance-issued"></div></div>
+      <p id="filter-empty" role="status" data-i18n="no-match" hidden></p>
     </div>
-
-    <div class="columns">
-        <!-- SIGNERS SECTION -->
-        <div class="column is-6">
-            <div class="box h-100">
-              <p class="title is-6 mb-4" data-i18n="signers-title">Signers</p>
-
-              <!-- Thresholds Stats -->
-              <div class="threshold-container">
-                  <div class="threshold-item">
-                      <p class="threshold-label">Low</p>
-                      <p class="threshold-value" id="threshold-low">0</p>
-                  </div>
-                  <div class="threshold-item">
-                      <p class="threshold-label">Med</p>
-                      <p class="threshold-value" id="threshold-med">0</p>
-                  </div>
-                  <div class="threshold-item">
-                      <p class="threshold-label">High</p>
-                      <p class="threshold-value" id="threshold-high">0</p>
-                  </div>
-              </div>
-
-              <!-- Signers List -->
-              <div id="signers" class="mt-4">
-                  <!-- Signer Items -->
-              </div>
+    <div class="box">
+      <details>
+        <summary><span data-i18n="signers-title"></span> <small id="signer-count"></small></summary>
+        <div class="threshold-container">
+            <div class="threshold-item">
+                <p class="threshold-label">Low</p>
+                <p class="threshold-value" id="threshold-low">0</p>
+            </div>
+            <div class="threshold-item">
+                <p class="threshold-label">Med</p>
+                <p class="threshold-value" id="threshold-med">0</p>
+            </div>
+            <div class="threshold-item">
+                <p class="threshold-label">High</p>
+                <p class="threshold-value" id="threshold-high">0</p>
             </div>
         </div>
 
-        <!-- DATA SECTION -->
-        <div class="column is-6">
-            <div class="box h-100">
-              <p class="title is-6 mb-4" data-i18n="data-title">Data Entries</p>
-
-              <div id="data">
-                  <!-- Data Items -->
-              </div>
-            </div>
+        <!-- Signers List -->
+        <div id="signers" class="mt-4">
+            <!-- Signer Items -->
         </div>
+      </details>
+      <details>
+        <summary><span data-i18n="data-title"></span> <small id="data-count"></small></summary>
+        <div id="data"></div>
+      </details>
+      <details id="btn-bsn-tags">
+        <summary data-i18n="bsn-tags-title"></summary>
+        <div id="bsn-tags-box">
+          <progress class="progress is-small is-primary is-hidden"
+                    max="100" id="bsn-tags-loader" data-i18n="loader-text">Loading...</progress>
+          <div id="bsn-tags-list"></div>
+        </div>
+      </details>
+      <details>
+        <summary data-i18n="technical"></summary>
+        <p class="is-size-7">
+          <span data-i18n="sequence-label">Sequence</span>: <span id="seq">—</span><br>
+          <span data-i18n="subentries-label">Subentries</span>: <span id="subentries">—</span>
+        </p>
+        <div class="buttons mt-3">
+          <a class="button is-small is-link is-light"
+             id="btn-bsn"
+             target="_blank"
+             rel="noreferrer">
+            BSN.expert
+          </a>
+          <a class="button is-small is-link is-light"
+             id="btn-scopuly"
+             target="_blank"
+             rel="noreferrer">
+            Scopuly
+          </a>
+          <a class="button is-small is-link is-light"
+             id="btn-stellarchain"
+             target="_blank"
+             rel="noreferrer">
+            StellarChain
+          </a>
+          <a class="button is-small is-link is-light"
+             id="btn-expert"
+             target="_blank"
+             rel="noreferrer">
+            Stellar Expert
+          </a>
+        </div>
+      </details>
     </div>
-
-    <!-- BOTTOM ACTIONS -->
-    <div class="bottom-actions mt-4">
-      <div class="columns is-mobile">
-          <div class="column">
-            <a class="button is-link is-light is-fullwidth"
-               id="btn-operations"
-               data-i18n="btn-operations">
-              Операции
-            </a>
-          </div>
-          <div class="column">
-            <a class="button is-link is-light is-fullwidth"
-               id="btn-offers"
-               data-i18n="btn-offers">
-              Офферы
-            </a>
-          </div>
-      </div>
-      <div class="columns is-mobile">
-          <div class="column">
-            <a class="button is-link is-light is-fullwidth"
-               id="btn-bsn-tags"
-               data-i18n="btn-bsn-tags">
-              BSN Income Tags
-            </a>
-          </div>
-      </div>
-    </div>
-
-    <!-- BSN TAGS -->
-    <div class="box is-hidden" id="bsn-tags-box">
-      <p class="title is-6" data-i18n="bsn-tags-title">BSN Income Tags</p>
-      <progress class="progress is-small is-primary is-hidden"
-                max="100" id="bsn-tags-loader" data-i18n="loader-text">Loading...</progress>
-      <div id="bsn-tags-list"></div>
-    </div>
-
   </div>
 </section>

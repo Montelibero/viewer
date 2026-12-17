@@ -1,51 +1,28 @@
-<section class="section">
-  <div class="container">
-
-    <div class="mb-4">
-      <a class="button is-small is-light" href="/" data-i18n="back-home">На главную</a>
+<section class="tx-view">
+  <div class="tx-content">
+    <div class="is-flex is-justify-content-space-between mb-4">
+      <a href="/" data-i18n="back-home"></a>
+      <button id="tx-theme" data-i18n-aria-label="tx-theme">◐</button>
     </div>
-
-    <!-- Шапка -->
     <div class="box" id="tx-header-box">
-      <div class="level is-mobile">
-        <div class="level-left">
-          <div>
-            <p class="title is-5 box-title" data-i18n="header-title">Stellar Transaction</p>
-            <p class="subtitle is-7" id="network-label" data-i18n="network-label">Mainnet · horizon.stellar.org</p>
-          </div>
+      <div class="tx-flex">
+        <div>
+          <h1 class="title is-5 mb-1" data-i18n="header-title"></h1>
+          <small id="network-label" data-i18n="network-label"></small>
         </div>
-        <div class="level-right">
-          <span class="tag" id="status-label" data-i18n="status-loading">Загрузка…</span>
-        </div>
+        <span class="tag" id="status-label" data-i18n="status-loading"></span>
       </div>
-
-      <p class="is-size-7 mb-1"><strong data-i18n="hash-title">Хэш транзакции</strong></p>
-      <p class="is-mono is-size-7" id="tx-hash">—</p>
-
-      <div class="mt-2">
-        <button class="button is-small is-light" id="copy-hash-btn" data-i18n="copy-hash">
-          Скопировать хэш
-        </button>
-        <a class="button is-small is-link is-light" id="btn-bsn" target="_blank" rel="noreferrer">
-          BSN.expert
-        </a>
-        <a class="button is-small is-link is-light" id="btn-scopuly" target="_blank" rel="noreferrer" data-i18n="link-scopuly">
-          Scopuly
-        </a>
-        <a class="button is-small is-link is-light" id="btn-expert" target="_blank" rel="noreferrer" data-i18n="link-expert">
-          Stellar Expert
-        </a>
+      <div class="tx-flex tx-hash">
+        <span class="is-mono" id="tx-hash"></span>
+        <button class="button is-small" id="copy-hash-btn" data-i18n="copy-hash"></button>
       </div>
-
-      <div class="mt-3 is-size-7">
-        <div><span data-i18n="ledger-label">Леджер</span>: <span id="ledger">—</span></div>
-        <div><span data-i18n="created-label">Создана</span>: <span id="created-at">—</span></div>
-        <div><span data-i18n="source-label">Источник</span>: <span class="is-mono" id="source-account">—</span></div>
-        <div><span data-i18n="op-count-label">Операций</span>: <span id="op-count">—</span></div>
-        <div><span data-i18n="fee-charged-label">Комиссия (фактическая)</span>: <span id="fee-charged">—</span></div>
+      <div class="tx-stats">
+        <div><small data-i18n="created-label"></small><strong id="created-at">—</strong></div>
+        <div><small data-i18n="ledger-label"></small><a id="ledger">—</a></div>
+        <div><small data-i18n="fee-charged-label"></small><strong id="fee-charged">—</strong></div>
+        <div><small data-i18n="op-count-label"></small><strong id="op-count">—</strong></div>
       </div>
     </div>
-
     <!-- Ошибка -->
     <article class="message is-danger is-hidden" id="error-box">
       <div class="message-header">
@@ -70,51 +47,68 @@
     <progress class="progress is-small is-primary is-hidden"
               max="100" id="loader" data-i18n="loader-text">Загрузка</progress>
 
-    <!-- Декодированные данные XDR (человеческий вид) -->
-    <div class="box">
-      <p class="title is-6 box-title" data-i18n="tx-data-title">Данные транзакции (из XDR)</p>
-
-      <div class="is-size-7">
+    <div id="tx-body" hidden>
+      <div class="box">
+        <div id="tx-payment" hidden>
+          <p class="has-text-centered" id="tx-payment-label"></p>
+          <p class="title has-text-centered" id="tx-amount"></p>
+          <div class="tx-route">
+            <div><small data-i18n="tx-from"></small><a id="tx-from"></a></div>
+            <span aria-hidden="true">→</span>
+            <div><small data-i18n="tx-to"></small><a id="tx-to"></a></div>
+          </div>
+        </div>
+        <div id="tx-overview">
+          <h2 class="title is-6 mb-3" data-i18n="tx-summary"></h2>
+          <div id="tx-groups"></div>
+        </div>
+        <div class="tx-flex mt-4"><span data-i18n="source-label"></span><span class="is-mono" id="source-account"></span></div>
+        <div class="tx-flex mt-3"><span data-i18n="memo-label"></span><span id="memo"></span></div>
+      </div>
+      <div class="box">
+        <h2 class="title is-6 mb-3" data-i18n="operations-title"></h2>
+        <div id="operations-list"></div>
+      </div>
+      <div class="box">
+        <details open>
+          <summary data-i18n="tx-data-title"></summary>
         <div><span data-i18n="seq-label">Sequence</span>: <span id="seq-num">—</span></div>
-        <div><span data-i18n="memo-label">Memo</span>: <span id="memo">—</span></div>
         <div><span data-i18n="time-bounds-label">Временные границы</span>: <span id="time-bounds">—</span></div>
         <div><span data-i18n="base-fee-label">Base fee (из XDR)</span>: <span id="base-fee">—</span></div>
+
+        </details>
+        <details id="signatures-box" class="is-hidden">
+          <summary data-i18n="signatures-title"></summary>
+          <div id="signatures-list" class="is-size-7"></div>
+        </details>
+        <details>
+          <summary data-i18n="tx-result"></summary>
+          <pre id="tx-result"></pre>
+        </details>
+        <details>
+          <summary data-i18n="json-title"></summary>
+          <pre><code id="json-body"></code></pre>
+        </details>
+        <details>
+          <summary data-i18n="xdr-title"></summary>
+          <pre><code id="xdr-raw"></code></pre>
+        </details>
+        <details>
+          <summary data-i18n="tx-external"></summary>
+          <div class="buttons">
+        <a class="button is-small is-link is-light" id="btn-bsn" target="_blank" rel="noreferrer">
+          BSN.expert
+        </a>
+        <a class="button is-small is-link is-light" id="btn-scopuly" target="_blank" rel="noreferrer" data-i18n="link-scopuly">
+          Scopuly
+        </a>
+        <a class="button is-small is-link is-light" id="btn-expert" target="_blank" rel="noreferrer" data-i18n="link-expert">
+          Stellar Expert
+        </a>
+
+          </div>
+        </details>
       </div>
-
-      <hr>
-
-      <p class="title is-7" data-i18n="operations-title">Операции</p>
-      <div id="operations-list" class="is-size-7" data-i18n="operations-loading">
-        Загрузка операций…
-      </div>
     </div>
-
-    <!-- Подписи -->
-    <div class="box is-hidden" id="signatures-box">
-      <p class="title is-6 box-title" data-i18n="signatures-title">Подписи</p>
-      <div id="signatures-list" class="is-size-7">
-        <span data-i18n="signatures-loading">Загрузка подписей…</span>
-      </div>
-    </div>
-
-    <!-- Чистый JSON из XDR -->
-    <div class="box">
-      <p class="title is-6 box-title" data-i18n="json-title">Чистый JSON (decode TransactionEnvelope)</p>
-      <p class="is-size-7 mb-2">
-        <span data-i18n="json-desc">Это прямой результат декодирования XDR → JSON через</span>
-        <code>@stellar/stellar-xdr-json</code>.
-      </p>
-      <pre><code id="json-body" class="is-mono">—</code></pre>
-    </div>
-
-    <!-- Сырой XDR -->
-    <div class="box">
-      <p class="title is-6 box-title" data-i18n="xdr-title">Сырой XDR (envelope_xdr)</p>
-      <p class="is-size-7 mb-2" data-i18n="xdr-desc">
-        На случай, если захочется проверить декодирование вручную.
-      </p>
-      <pre><code id="xdr-raw" class="is-mono">—</code></pre>
-    </div>
-
   </div>
 </section>

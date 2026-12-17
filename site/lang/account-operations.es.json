@@ -1,6 +1,6 @@
 {
   "back-home": "Inicio",
-  "header-title": "Operaciones de cuenta",
+  "header-title": "Historial de operaciones",
   "status-loading": "Cargando…",
   "status-ok": "Éxito",
   "status-error": "Error",
@@ -15,7 +15,7 @@
   "filter-source-label": "Solo salientes (el origen de la operación/transacción es esta cuenta)",
   "status-deep-loading": "Buscando más profundo, página {page}…",
   "status-filtered": "Encontrado: {shown} de {total}",
-  "btn-apply-filter": "Filtrar (cargar 200)",
+  "btn-apply-filter": "Buscar en el historial",
   "btn-clear-filter": "Limpiar",
   "error-title": "Error",
   "loader-text": "Cargando",
@@ -27,5 +27,18 @@
   "error-load-more": "No se pudieron cargar más",
   "error-apply-filter": "No se pudo aplicar el filtro",
   "error-unknown": "Error desconocido",
-  "csv-header": "Transaction hash,Date,Operation,From,Token,Amount,To,Token 2,Amount 2,Successful"
+  "csv-header": "Transaction hash,Date,Operation,From,Token,Amount,To,Token 2,Amount 2,Successful",
+  "ops-all": "Todas",
+  "ops-in": "Entradas",
+  "ops-out": "Salidas",
+  "ops-swap": "Intercambios",
+  "ops-other": "Otras",
+  "query": "Activo, dirección, memo…",
+  "min": "Mínimo",
+  "max": "Máximo",
+  "kind": "Tipo de operación",
+  "advanced": "Filtros avanzados",
+  "newest": "Más recientes ↓",
+  "theme": "Cambiar tema",
+  "range-error": "Revisa el rango de importes."
 }

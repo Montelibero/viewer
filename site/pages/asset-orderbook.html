@@ -1,166 +1,192 @@
-<section class="section">
-  <div class="container">
-    <div class="mb-4">
-      <a class="button is-small is-light" id="btn-back" href="#" data-i18n="back-to-asset">Back</a>
+<section class="book-view">
+  <div class="book-content">
+    <div class="book-flex mb-4">
+      <a id="btn-back" href="#" data-i18n="back-to-asset"></a>
+      <button id="book-theme" data-i18n-aria-label="theme">◐</button>
     </div>
-
     <div class="box">
-        <h1 class="title is-5"><span data-i18n="orderbook">Orderbook</span> <span class="has-text-grey-light" id="base-code-display"></span></h1>
-
-        <div id="pair-bar"></div>
+      <div class="book-flex mb-4">
+        <h1 class="title is-4 mb-0" id="base-code-display"></h1>
+        <div class="book-flex">
+          <small id="data-as-of" role="status"></small>
+          <button class="button is-small" id="btn-refresh" data-i18n="refresh" disabled></button>
+        </div>
+      </div>
+      <div id="pair-bar"></div>
     </div>
-
-    <div id="orderbook-container" class="is-hidden">
-
-        <!-- Liquidity pool for this pair, if any -->
-        <div class="box is-hidden" id="pool-box">
-            <h6 class="title is-6 has-text-centered" data-i18n="pool-title">Liquidity pool</h6>
-            <div class="has-text-centered is-size-7" id="pool-content">—</div>
-        </div>
-
-        <!-- Swap Quotes -->
-        <div class="box" id="swap-quotes">
-            <h6 class="title is-6 has-text-centered" data-i18n="swap-quotes">Swap quotes</h6>
-            <div class="has-text-centered is-size-7 mb-3" id="avg-price-box">
-                <p><span data-i18n="avg-swap-price">Average swap price</span>:
-                   <span class="is-mono has-text-weight-semibold" id="avg-swap-price">—</span></p>
-                <p><span data-i18n="avg-book-price">Average bid/ask price</span>:
-                   <span class="is-mono has-text-weight-semibold" id="avg-book-price">—</span></p>
-            </div>
-            <div class="columns is-multiline">
-                <div class="column is-6">
-                    <h6 class="subtitle is-7 has-text-centered">
-                        <span data-i18n="swap-from-base">From</span>
-                        <span class="has-text-weight-semibold" id="swap-base-label">Base</span>
-                    </h6>
-                    <div class="table-container">
-                        <table class="table is-fullwidth is-striped is-narrow is-size-7">
-                            <thead>
-                                <tr>
-                                    <th data-i18n="swap-send">Send</th>
-                                    <th class="has-text-right" data-i18n="swap-receive">Receive</th>
-                                    <th class="has-text-right" data-i18n="swap-price">Price</th>
-                                </tr>
-                            </thead>
-                            <tbody id="swap-sell-body"></tbody>
-                        </table>
-                    </div>
-                </div>
-                <div class="column is-6">
-                    <h6 class="subtitle is-7 has-text-centered">
-                        <span data-i18n="swap-from-counter">From</span>
-                        <span class="has-text-weight-semibold" id="swap-counter-label">Counter</span>
-                    </h6>
-                    <div class="table-container">
-                        <table class="table is-fullwidth is-striped is-narrow is-size-7">
-                            <thead>
-                                <tr>
-                                    <th data-i18n="swap-send">Send</th>
-                                    <th class="has-text-right" data-i18n="swap-receive">Receive</th>
-                                    <th class="has-text-right" data-i18n="swap-price">Price</th>
-                                </tr>
-                            </thead>
-                            <tbody id="swap-buy-body"></tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-            <p class="help has-text-centered is-hidden" id="swap-note" data-i18n="swap-no-path">No swap path found.</p>
-        </div>
-
-        <!-- Combined Orderbook -->
-        <div class="box">
-            <div class="level is-mobile mb-2">
-                <div class="level-left">
-                    <h6 class="title is-6 mb-0" data-i18n="orderbook">Orderbook</h6>
-                </div>
-                <div class="level-right is-flex-wrap-wrap" style="gap: 0.5rem;">
-                    <span class="is-size-7 has-text-grey" id="data-as-of"></span>
-                    <button class="button is-small is-light" id="btn-refresh" data-i18n="refresh">Refresh</button>
-                    <div class="field has-addons is-small">
-                        <p class="control">
-                            <span class="button is-static is-small" data-i18n="price-step">Step</span>
-                        </p>
-                        <p class="control">
-                            <span class="select is-small">
-                                <select id="price-step-select">
-                                    <option value="0">Auto</option>
-                                    <option value="0.0001">0.0001</option>
-                                    <option value="0.001">0.001</option>
-                                    <option value="0.01">0.01</option>
-                                    <option value="0.1">0.1</option>
-                                    <option value="1">1</option>
-                                    <option value="10">10</option>
-                                    <option value="100">100</option>
-                                </select>
-                            </span>
-                        </p>
-                    </div>
-                </div>
-            </div>
-            <div class="orderbook-combined">
-                <table class="table is-fullwidth is-narrow is-size-7 orderbook-table">
-                    <thead>
-                        <tr>
-                            <th><span data-i18n="amount">Amount</span> (<span id="ob-base-code"></span>)</th>
-                            <th class="has-text-centered"><span data-i18n="price">Price</span> (<span id="ob-counter-code"></span>)</th>
-                            <th class="has-text-right"><span data-i18n="cumulative">Total</span> (<span id="ob-total-code"></span>)</th>
-                        </tr>
-                    </thead>
-                </table>
-                <div class="orderbook-scroll" style="max-height: 400px; overflow-y: auto;">
-                    <table class="table is-fullwidth is-narrow is-size-7 orderbook-table">
-                        <tbody id="asks-body"></tbody>
-                    </table>
-                    <div class="orderbook-spread" id="orderbook-spread">
-                        <span class="spread-price" id="spread-price">--</span>
-                        <span class="spread-percent" id="spread-percent"></span>
-                    </div>
-                    <table class="table is-fullwidth is-narrow is-size-7 orderbook-table">
-                        <tbody id="bids-body"></tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-
-        <!-- Charts -->
-        <div class="box">
-            <div class="level is-mobile is-flex-wrap-wrap mb-2">
-                <div class="level-left is-flex-shrink-1">
-                    <h6 class="title is-6 has-text-centered mb-0" data-i18n="depth-chart-5">Liquidity by level (Top 20)</h6>
-                </div>
-                <div class="level-right">
-                    <label class="checkbox is-size-7">
-                        <input type="checkbox" id="depth-log-5">
-                        <span data-i18n="log-scale">Log Scale</span>
-                    </label>
-                </div>
-            </div>
-            <div class="orderbook-chart">
-                <canvas id="depth-chart-5"></canvas>
-            </div>
-        </div>
-        <div class="box">
-            <div class="level is-mobile is-flex-wrap-wrap mb-2">
-                <div class="level-left is-flex-shrink-1">
-                    <h6 class="title is-6 has-text-centered mb-0" data-i18n="depth-chart-6">Price impact (Avg price vs size)</h6>
-                </div>
-                <div class="level-right">
-                    <label class="checkbox is-size-7">
-                        <input type="checkbox" id="depth-x-balance-6">
-                        <span data-i18n="x-balance-scale">Balance scale</span>
-                    </label>
-                </div>
-            </div>
-            <div class="orderbook-chart">
-                <canvas id="depth-chart-6"></canvas>
-            </div>
-        </div>
-
-    </div>
-
-    <article class="message is-danger is-hidden mt-4" id="error-box">
+    <article class="message is-danger is-hidden" id="error-box">
       <div class="message-body" id="error-message"></div>
     </article>
+    <div id="orderbook-container" class="is-hidden">
+      <div class="box book-stats">
+        <div><small data-i18n="best-bid"></small><strong id="best-bid"></strong></div>
+        <div><small data-i18n="best-ask"></small><strong id="best-ask"></strong></div>
+        <div><small data-i18n="mid"></small><strong id="book-mid"></strong></div>
+        <div><small data-i18n="spread"></small><strong id="book-spread"></strong></div>
+      </div>
+      <div class="box">
+        <div class="book-tabs mb-4">
+          <button data-book="levels" aria-pressed="true" data-i18n="orderbook"></button>
+          <button data-book="depth" aria-pressed="false" data-i18n="depth"></button>
+          <button data-book="swap" aria-pressed="false" data-i18n="swap"></button>
+          <button data-book="pool" aria-pressed="false" data-i18n="liquidity"></button>
+        </div>
+        <div id="book-levels">
+          <div class="book-flex mb-3">
+            <div class="book-sides">
+              <button data-side="all" aria-pressed="true" data-i18n="all"></button>
+              <button data-side="bids" aria-pressed="false" data-i18n="bids"></button>
+              <button data-side="asks" aria-pressed="false" data-i18n="asks"></button>
+            </div>
+            <div class="field has-addons is-small">
+                <p class="control">
+                    <span class="button is-static is-small" data-i18n="price-step">Step</span>
+                </p>
+                <p class="control">
+                    <span class="select is-small">
+                        <select id="price-step-select" data-i18n-aria-label="price-step">
+                            <option value="0" data-i18n="auto">Auto</option>
+                            <option value="0.0001">0.0001</option>
+                            <option value="0.001">0.001</option>
+                            <option value="0.01">0.01</option>
+                            <option value="0.1">0.1</option>
+                            <option value="1">1</option>
+                            <option value="10">10</option>
+                            <option value="100">100</option>
+                        </select>
+                    </span>
+                </p>
+            </div>
+          </div>
+          <div class="orderbook-combined">
+            <table class="table is-fullwidth is-narrow is-size-7 orderbook-table">
+              <thead>
+                <tr>
+                  <th><span data-i18n="price">Price</span> (<span id="ob-counter-code"></span>)</th>
+                  <th class="has-text-right"><span data-i18n="amount">Amount</span> (<span id="ob-base-code"></span>)</th>
+                  <th class="has-text-right"><span data-i18n="cumulative">Total</span> (<span id="ob-total-code"></span>)</th>
+                </tr>
+              </thead>
+            </table>
+            <div class="orderbook-scroll">
+              <table class="table is-fullwidth is-narrow is-size-7 orderbook-table">
+                <tbody id="asks-body"></tbody>
+              </table>
+              <div class="orderbook-spread" id="orderbook-spread">
+                <span class="spread-price" id="spread-price">--</span>
+                <span data-i18n="spread"></span>
+                <span class="spread-percent" id="spread-percent"></span>
+              </div>
+              <table class="table is-fullwidth is-narrow is-size-7 orderbook-table">
+                <tbody id="bids-body"></tbody>
+              </table>
+            </div>
+          </div>
+          <p id="book-empty" class="has-text-centered py-4" data-i18n="empty" hidden></p>
+          <p id="level-info" role="status"></p>
+          <div id="book-ratio" class="mt-4">
+            <div class="book-flex"><b id="bid-share"></b><b id="ask-share"></b></div>
+            <div class="book-track"><div></div></div>
+            <small data-i18n="ratio"></small>
+          </div>
+        </div>
+        <div id="book-depth" hidden>
+          <p id="chart-status" role="status"></p>
+          <div class="box">
+              <div class="level is-mobile is-flex-wrap-wrap mb-2">
+                  <div class="level-left is-flex-shrink-1">
+                      <h6 class="title is-6 has-text-centered mb-0" data-i18n="depth-chart-5">Liquidity by level (Top 20)</h6>
+                  </div>
+                  <div class="level-right">
+                      <label class="checkbox is-size-7">
+                          <input type="checkbox" id="depth-log-5">
+                          <span data-i18n="log-scale">Log Scale</span>
+                      </label>
+                  </div>
+              </div>
+              <div class="orderbook-chart">
+                  <canvas id="depth-chart-5"></canvas>
+              </div>
+          </div>
+          <div class="box">
+              <div class="level is-mobile is-flex-wrap-wrap mb-2">
+                  <div class="level-left is-flex-shrink-1">
+                      <h6 class="title is-6 has-text-centered mb-0" data-i18n="depth-chart-6">Price impact (Avg price vs size)</h6>
+                  </div>
+                  <div class="level-right">
+                      <label class="checkbox is-size-7">
+                          <input type="checkbox" id="depth-x-balance-6">
+                          <span data-i18n="x-balance-scale">Balance scale</span>
+                      </label>
+                  </div>
+              </div>
+              <div class="orderbook-chart">
+                  <canvas id="depth-chart-6"></canvas>
+              </div>
+          </div>
+        </div>
+        <div id="book-swap" hidden>
+          <div class="box" id="swap-quotes">
+              <h6 class="title is-6 has-text-centered" data-i18n="swap-quotes">Swap quotes</h6>
+              <div class="has-text-centered is-size-7 mb-3" id="avg-price-box">
+                  <p><span data-i18n="avg-swap-price">Average swap price</span>:
+                     <span class="is-mono has-text-weight-semibold" id="avg-swap-price">—</span></p>
+                  <p><span data-i18n="avg-book-price">Average bid/ask price</span>:
+                     <span class="is-mono has-text-weight-semibold" id="avg-book-price">—</span></p>
+              </div>
+              <div class="columns is-multiline">
+                  <div class="column is-6">
+                      <h6 class="subtitle is-7 has-text-centered">
+                          <span data-i18n="swap-from-base">From</span>
+                          <span class="has-text-weight-semibold" id="swap-base-label">Base</span>
+                      </h6>
+                      <div class="table-container">
+                          <table class="table is-fullwidth is-striped is-narrow is-size-7">
+                              <thead>
+                                  <tr>
+                                      <th data-i18n="swap-send">Send</th>
+                                      <th class="has-text-right" data-i18n="swap-receive">Receive</th>
+                                      <th class="has-text-right" data-i18n="swap-price">Price</th>
+                                  </tr>
+                              </thead>
+                              <tbody id="swap-sell-body"></tbody>
+                          </table>
+                      </div>
+                  </div>
+                  <div class="column is-6">
+                      <h6 class="subtitle is-7 has-text-centered">
+                          <span data-i18n="swap-from-counter">From</span>
+                          <span class="has-text-weight-semibold" id="swap-counter-label">Counter</span>
+                      </h6>
+                      <div class="table-container">
+                          <table class="table is-fullwidth is-striped is-narrow is-size-7">
+                              <thead>
+                                  <tr>
+                                      <th data-i18n="swap-send">Send</th>
+                                      <th class="has-text-right" data-i18n="swap-receive">Receive</th>
+                                      <th class="has-text-right" data-i18n="swap-price">Price</th>
+                                  </tr>
+                              </thead>
+                              <tbody id="swap-buy-body"></tbody>
+                          </table>
+                      </div>
+                  </div>
+              </div>
+              <p class="help has-text-centered is-hidden" id="swap-note" data-i18n="swap-no-path">No swap path found.</p>
+          </div>
+        </div>
+        <div id="book-pool" hidden>
+          <p id="pool-status" role="status"></p>
+          <div class="box is-hidden" id="pool-box">
+              <h6 class="title is-6 has-text-centered" data-i18n="pool-title">Liquidity pool</h6>
+              <div class="has-text-centered is-size-7" id="pool-content">—</div>
+          </div>
+        </div>
+      </div>
+      <details class="box">
+        <summary data-i18n="pair-info"></summary>
+        <div id="book-assets"></div>
+      </details>
+    </div>
   </div>
 </section>

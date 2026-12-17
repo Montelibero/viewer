@@ -25,5 +25,22 @@
   "archive-complete": "Full history loaded (since {since})",
   "swap-pair": "Swap pair",
   "tab-orderbook": "Orderbook",
-  "tab-charts": "Charts"
+  "tab-charts": "Charts",
+  "last-price": "Latest interval price",
+  "change": "Period change",
+  "period": "Period",
+  "interval": "Interval",
+  "day": "1d",
+  "week": "7d",
+  "month": "30d",
+  "quarter": "90d",
+  "year": "1y",
+  "minutes": "15m",
+  "hour": "1h",
+  "history": "Historical data",
+  "theme": "Switch theme",
+  "no-trades": "No trades in this period",
+  "min": "Min",
+  "max": "Max",
+  "loading": "Loading…"
 }

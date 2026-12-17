@@ -2,7 +2,7 @@ import { shorten, getHorizonURL, setPageTitle } from '../common.js';
 
 const horizonBase = getHorizonURL();
 
-export async function init(params, i18n) {
+export async function init(params, i18n, { signal } = {}) {
     const { t } = i18n;
     const [assetParam] = params;
 
@@ -12,10 +12,70 @@ export async function init(params, i18n) {
     const errorText = document.getElementById('error-text');
     const loader = document.getElementById('loader');
 
-    let holdersData = null;
-    let poolsData = null;
-    let holdersVisible = false;
-    let poolsVisible = false;
+    const root = document.querySelector('.asset-view');
+    const byId = id => root.querySelector('#' + id);
+    const number = new Intl.NumberFormat(i18n.lang(), { maximumFractionDigits: 7 });
+    const percent = new Intl.NumberFormat(i18n.lang(), { style: 'percent', maximumFractionDigits: 4 });
+    const query = byId('holder-query');
+    const more = byId('holder-more');
+    let holders = [];
+    let limit = 20;
+    let supply = 0;
+
+    byId('asset-theme').onclick = () => {
+      const html = document.documentElement;
+      const dark = html.dataset.theme ? html.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+      html.dataset.theme = dark ? 'light' : 'dark';
+    };
+
+    function distribution(record) {
+      const balances = record.balances || {};
+      const accounts = Number(balances.authorized || 0) + Number(balances.authorized_to_maintain_liabilities || 0) + Number(balances.unauthorized || 0);
+      const parts = [
+        ['dist-accounts', accounts, '#00b69c'],
+        ['dist-pools', Number(record.liquidity_pools_amount || 0), '#5388e9'],
+        ['dist-contracts', Number(record.contracts_amount || 0), '#9573e5'],
+        ['dist-claims', Number(record.claimable_balances_amount || 0), '#edb34f']
+      ];
+      const sum = parts.reduce((total, [, amount]) => total + amount, 0);
+      supply = Number(record.amount ?? sum);
+      const ring = byId('asset-ring');
+      const legend = byId('asset-legend');
+      if (supply - sum > 0.00000005) parts.push(['dist-other', supply - sum, '#8995a5']);
+      byId('asset-supply').textContent = number.format(supply);
+      byId('asset-circulating').textContent = number.format(accounts);
+      const valid = supply > 0 && sum <= supply + 0.00000005;
+      if (!valid) {
+        ring.hidden = true;
+        legend.textContent = supply === 0 ? '0 ' + record.asset_code : t('incomplete');
+        return;
+      }
+      let end = 0;
+      const stops = [];
+      const center = (name, share) => {
+        byId('asset-share').textContent = percent.format(share);
+        byId('share-name').textContent = t(name);
+      };
+      const reset = () => center('metric-supply-label', 1);
+      reset();
+      for (const [key, amount, color] of parts) {
+        const share = amount / supply;
+        const start = end;
+        end += share * 100;
+        stops.push(color + ' ' + start + '% ' + end + '%');
+        const button = document.createElement('button');
+        button.className = 'asset-line';
+        button.style.setProperty('--slice', color);
+        button.innerHTML = '<span></span><b></b><small></small>';
+        button.firstChild.textContent = t(key);
+        button.children[1].textContent = number.format(amount);
+        button.lastChild.textContent = percent.format(share);
+        button.onmouseenter = button.onfocus = button.onclick = () => center(key, share);
+        button.onmouseleave = button.onblur = reset;
+        legend.append(button);
+      }
+      ring.style.background = 'conic-gradient(' + stops.join(',') + ')';
+    }
 
     function setStatus(state) {
         if (!statusLabel) return;
@@ -61,15 +121,19 @@ export async function init(params, i18n) {
         }
         entries.forEach(([key, val]) => {
             const li = document.createElement('li');
-            li.textContent = `${key}: ${val}`;
+            li.title = key;
+            const badge = document.createElement('span');
+            badge.className = val ? 'tag is-primary is-light' : 'tag';
+            badge.textContent = t(val ? 'yes' : 'no');
+            li.append(t(key, key), badge);
             flagsEl.appendChild(li);
         });
     }
 
     function renderAsset(record) {
-        const codeEl = document.getElementById('asset-code');
-        const issuerEl = document.getElementById('asset-issuer');
-        const typeEl = document.getElementById('asset-type');
+        const codeEl = byId('asset-code');
+        const issuerEl = byId('asset-issuer');
+        const typeEl = byId('asset-type');
 
         if(codeEl) codeEl.textContent = record.asset_code;
         if(issuerEl) {
@@ -79,27 +143,20 @@ export async function init(params, i18n) {
         if(typeEl) typeEl.textContent = record.asset_type || '—';
 
         const setTxt = (id, val) => {
-            const el = document.getElementById(id);
+            const el = byId(id);
             if(el) el.textContent = val ?? '—';
         };
 
-        setTxt('asset-circulating', record.balances?.authorized);
-        
-        let supply = record.amount;
-        if (!supply) {
-             const auth = parseFloat(record.balances?.authorized || 0);
-             const authM = parseFloat(record.balances?.authorized_to_maintain_liabilities || 0);
-             const claim = parseFloat(record.claimable_balances_amount || 0);
-             const pool = parseFloat(record.liquidity_pools_amount || 0);
-             const contracts = parseFloat(record.contracts_amount || 0);
-             supply = (auth + authM + claim + pool + contracts).toString();
-        }
-        setTxt('asset-supply', supply);
+        distribution(record);
+        setTxt('asset-avatar', record.asset_code[0]);
+        setTxt('asset-unit', record.asset_code);
+        setTxt('pool-total', number.format(record.liquidity_pools_amount || 0) + ' ' + record.asset_code);
         setTxt('asset-pools', record.liquidity_pools_amount);
         setTxt('asset-claims', record.claimable_balances_amount);
-        setTxt('asset-contracts', record.contracts_amount ?? record.num_contracts);
+        setTxt('asset-contracts', record.contracts_amount);
         setTxt('asset-num-pools', record.num_liquidity_pools);
         setTxt('asset-num-claims', record.num_claimable_balances);
+        setTxt('auth-count', record.accounts?.authorized);
 
         const accounts = record.accounts || {};
         setTxt('asset-auth', accounts.authorized);
@@ -108,28 +165,24 @@ export async function init(params, i18n) {
 
         renderFlags(record.flags);
 
-        const btnIssuer = document.getElementById('btn-issuer');
-        if(btnIssuer) btnIssuer.href = `/account/${encodeURIComponent(record.asset_issuer)}`;
-
         if (record.contract_id) {
-            const contractEl = document.getElementById('asset-contract');
-            if (contractEl) {
-                contractEl.innerHTML = `<span class="has-text-grey">Contract:</span> <a href="/contract/${record.contract_id}">${shorten(record.contract_id)}</a>`;
-            }
+          const link = document.createElement('a');
+          link.href = '/contract/' + encodeURIComponent(record.contract_id);
+          link.textContent = record.contract_id;
+          byId('asset-contract').append(link);
         }
-
-        const tomlHref = record._links?.toml?.href;
-        const tomlBtn = document.getElementById('btn-toml');
-        if (tomlBtn) {
-            if (tomlHref) {
-                tomlBtn.href = tomlHref;
-                tomlBtn.classList.remove('is-static');
-            } else {
-                tomlBtn.href = '#';
-                tomlBtn.classList.add('is-static');
-            }
+        const href = record._links?.toml?.href;
+        if (href && URL.canParse(href)) {
+          const url = new URL(href);
+          if (url.protocol === 'https:') {
+            byId('btn-toml').href = url.href;
+            byId('btn-toml').hidden = false;
+            byId('asset-domain').href = url.origin;
+            byId('asset-domain').textContent = url.hostname + ' ↗';
+          }
         }
-
+        byId('asset-body').hidden = false;
+        statusLabel.hidden = true;
         setStatus('ok');
     }
 
@@ -140,11 +193,12 @@ export async function init(params, i18n) {
 
         try {
             const url = `${horizonBase}/assets?asset_code=${encodeURIComponent(code)}&asset_issuer=${encodeURIComponent(issuer)}&limit=1`;
-            const res = await fetch(url);
+            const res = await fetch(url, { signal });
             if (!res.ok) {
                 throw new Error(`Horizon error ${res.status}`);
             }
             const data = await res.json();
+            if (signal?.aborted) return;
             const record = data?._embedded?.records?.[0];
             if (!record) {
                 showError('error-asset-not-found');
@@ -166,7 +220,7 @@ export async function init(params, i18n) {
         let lastCursor = null;
 
         while (nextUrl) {
-            const res = await fetch(nextUrl);
+            const res = await fetch(nextUrl, { signal });
             if (!res.ok) throw new Error(`Horizon error ${res.status}`);
 
             const data = await res.json();
@@ -194,71 +248,41 @@ export async function init(params, i18n) {
         return holders;
     }
 
-    function renderHolders(holders) {
-        const listEl = document.getElementById('holders-list');
-        if (!listEl) return;
-        listEl.innerHTML = '';
-
-        if (!holders.length) {
-            listEl.textContent = t('holders-empty');
-            return;
-        }
-
-        const table = document.createElement('table');
-        table.className = 'table is-fullwidth is-striped is-hoverable is-size-7';
-
-        const thead = document.createElement('thead');
-        thead.innerHTML = `<tr><th>${t('holders-th-account')}</th><th class="has-text-right">${t('holders-th-balance')}</th></tr>`;
-        table.appendChild(thead);
-
-        const tbody = document.createElement('tbody');
-        holders.forEach(h => {
-            const row = document.createElement('tr');
-
-            const cellId = document.createElement('td');
-            const idLink = document.createElement('a');
-            idLink.href = `/account/${h.id}`;
-            idLink.textContent = shorten(h.id);
-            idLink.className = 'is-mono';
-            cellId.appendChild(idLink);
-
-            const cellBalance = document.createElement('td');
-            cellBalance.className = 'has-text-right is-mono';
-            cellBalance.textContent = h.balance.toFixed(7);
-
-            row.appendChild(cellId);
-            row.appendChild(cellBalance);
-            tbody.appendChild(row);
-        });
-
-        table.appendChild(tbody);
-        listEl.appendChild(table);
+    function renderHolders() {
+      const list = byId('holders-list');
+      list.replaceChildren();
+      const term = query.value.trim().toUpperCase();
+      let count = 0;
+      for (const [index, holder] of holders.entries()) {
+        if (!holder.id.includes(term)) continue;
+        if (++count > limit) break;
+        const row = document.createElement('a');
+        row.className = 'asset-line holder-row';
+        row.href = '/account/' + encodeURIComponent(holder.id);
+        row.title = holder.id;
+        row.innerHTML = '<small></small><span class="is-mono"></span><progress></progress><b></b>';
+        row.firstChild.textContent = index + 1;
+        row.children[1].textContent = shorten(holder.id);
+        const bar = row.children[2];
+        bar.max = supply || 1;
+        bar.value = holder.balance;
+        const share = document.createElement('small');
+        share.textContent = supply ? percent.format(holder.balance / supply) : '—';
+        row.lastChild.append(number.format(holder.balance), share);
+        list.append(row);
+      }
+      more.hidden = count <= limit;
+      if (!count) list.textContent = t('holders-empty');
     }
 
-    async function loadHolders(code, issuer) {
-        const holdersBox = document.getElementById('holders-box');
-        if (holdersBox) holdersBox.classList.remove('is-hidden');
-        holdersVisible = true;
-
-        const loader = document.getElementById('holders-loader');
-        if (loader) {
-            loader.textContent = t('loader-text');
-            loader.classList.remove('is-hidden');
-        }
-
-        try {
-            const holders = (await fetchAllHolders(code, issuer))
-                .sort((a, b) => b.balance - a.balance);
-
-            holdersData = holders;
-            renderHolders(holders);
-        } catch (e) {
-            console.error(e);
-            showError('error-load-holders', { detail: e.message || t('error-unknown') });
-        } finally {
-            if (loader) loader.classList.add('is-hidden');
-        }
-    }
+    query.oninput = () => {
+      limit = 20;
+      renderHolders();
+    };
+    more.onclick = () => {
+      limit += 20;
+      renderHolders();
+    };
 
     async function fetchAllPools(code, issuer) {
         const assetId = `${code}:${issuer}`;
@@ -267,7 +291,7 @@ export async function init(params, i18n) {
         const pools = [];
 
         while (nextUrl) {
-            const res = await fetch(nextUrl);
+            const res = await fetch(nextUrl, { signal });
             if (!res.ok) throw new Error(`Horizon error ${res.status}`);
 
             const data = await res.json();
@@ -288,10 +312,9 @@ export async function init(params, i18n) {
         // Sort by descending amount of the current asset so that pools with
         // real liquidity appear at the top and scam pools have to actually
         // invest to rise.
-        const matchId = code === 'XLM' ? 'native' : assetId;
         pools.sort((a, b) => {
-            const aRes = (a.reserves || []).find(r => r.asset === matchId);
-            const bRes = (b.reserves || []).find(r => r.asset === matchId);
+            const aRes = (a.reserves || []).find(r => r.asset === assetId);
+            const bRes = (b.reserves || []).find(r => r.asset === assetId);
             return parseFloat(bRes?.amount || 0) - parseFloat(aRes?.amount || 0);
         });
 
@@ -299,75 +322,29 @@ export async function init(params, i18n) {
     }
 
     function renderPools(pools) {
-        const listEl = document.getElementById('pools-list');
-        if (!listEl) return;
-        listEl.innerHTML = '';
-
-        if (!pools.length) {
-            listEl.textContent = t('pools-empty');
-            return;
-        }
-
-        const table = document.createElement('table');
-        table.className = 'table is-fullwidth is-striped is-hoverable is-size-7';
-
-        const thead = document.createElement('thead');
-        thead.innerHTML = `<tr><th>${t('pools-th-id')}</th><th>${t('pools-th-reserves')}</th><th class="has-text-right">${t('pools-th-shares')}</th></tr>`;
-        table.appendChild(thead);
-
-        const tbody = document.createElement('tbody');
-        pools.forEach(p => {
-            const row = document.createElement('tr');
-
-            const cellId = document.createElement('td');
-            const idLink = document.createElement('a');
-            idLink.href = `/pool/${p.id}`;
-            idLink.textContent = shorten(p.id);
-            idLink.className = 'is-mono';
-            cellId.appendChild(idLink);
-
-            const cellReserves = document.createElement('td');
-            cellReserves.className = 'is-mono';
-            cellReserves.innerHTML = p.reserves.map(r => {
-                const assetName = r.asset === 'native' ? 'XLM' : r.asset.split(':')[0];
-                return `${r.amount} ${assetName}`;
-            }).join('<br>');
-
-            const cellShares = document.createElement('td');
-            cellShares.className = 'has-text-right is-mono';
-            cellShares.textContent = p.total_shares;
-
-            row.appendChild(cellId);
-            row.appendChild(cellReserves);
-            row.appendChild(cellShares);
-            tbody.appendChild(row);
+      const list = byId('pools-list');
+      list.replaceChildren();
+      if (!pools.length) list.textContent = t('pools-empty');
+      for (const pool of pools) {
+        const row = document.createElement('a');
+        row.className = 'asset-line pool-row';
+        row.href = '/pool/' + encodeURIComponent(pool.id);
+        row.title = pool.id;
+        const names = pool.reserves.map(r => r.asset === 'native' ? 'XLM' : r.asset.split(':')[0]);
+        const pair = document.createElement('b');
+        const shares = document.createElement('small');
+        shares.textContent = shorten(pool.id) + ' · ' + t('pools-th-shares') + ' ' + number.format(pool.total_shares);
+        pair.append(names.join(' / '), shares);
+        const reserves = document.createElement('span');
+        pool.reserves.forEach((reserve, index) => {
+          const line = document.createElement('div');
+          line.textContent = number.format(reserve.amount) + ' ' + names[index];
+          line.title = reserve.asset;
+          reserves.append(line);
         });
-
-        table.appendChild(tbody);
-        listEl.appendChild(table);
-    }
-
-    async function loadPools(code, issuer) {
-        const poolsBox = document.getElementById('pools-box');
-        if (poolsBox) poolsBox.classList.remove('is-hidden');
-        poolsVisible = true;
-
-        const loader = document.getElementById('pools-loader');
-        if (loader) {
-            loader.textContent = t('loader-text');
-            loader.classList.remove('is-hidden');
-        }
-
-        try {
-            const pools = await fetchAllPools(code, issuer);
-            poolsData = pools;
-            renderPools(pools);
-        } catch (e) {
-            console.error(e);
-            showError('error-load-pools', { detail: e.message || t('error-unknown') });
-        } finally {
-            if (loader) loader.classList.add('is-hidden');
-        }
+        row.append(pair, reserves);
+        list.append(row);
+      }
     }
 
     async function fetchIssuerOrders(code, issuer) {
@@ -376,7 +353,7 @@ export async function init(params, i18n) {
         let lastCursor = null;
 
         while (nextUrl) {
-            const res = await fetch(nextUrl);
+            const res = await fetch(nextUrl, { signal });
             if (!res.ok) {
                 // Ignore errors for optional metrics
                 console.warn('Failed to fetch issuer offers');
@@ -408,7 +385,7 @@ export async function init(params, i18n) {
         let total = 0;
         // Fetch issuer account to see pool shares
         const accUrl = `${horizonBase}/accounts/${encodeURIComponent(issuer)}`;
-        const res = await fetch(accUrl);
+        const res = await fetch(accUrl, { signal });
         if (!res.ok) {
              // If account not found or other error, return 0
              return 0;
@@ -423,7 +400,7 @@ export async function init(params, i18n) {
         await Promise.all(poolShares.map(async (share) => {
             try {
                 const poolUrl = `${horizonBase}/liquidity_pools/${share.liquidity_pool_id}`;
-                const poolRes = await fetch(poolUrl);
+                const poolRes = await fetch(poolUrl, { signal });
                 if (!poolRes.ok) return;
                 const poolData = await poolRes.json();
 
@@ -498,22 +475,53 @@ export async function init(params, i18n) {
         return;
     }
 
-    // Listeners
-    const btnHolders = document.getElementById('btn-holders');
-    if (btnHolders) {
-        btnHolders.addEventListener('click', (e) => {
-            e.preventDefault();
-            loadHolders(code, issuer);
-        });
+    const loaded = new Set(['metrics']);
+    async function openPane(name) {
+      for (const button of root.querySelectorAll('[data-pane]')) {
+        const selected = button.dataset.pane === name;
+        button.setAttribute('aria-pressed', String(selected));
+        byId(button.dataset.pane + '-box').hidden = !selected;
+      }
+      if (loaded.has(name)) return;
+      loaded.add(name);
+      const list = byId(name + '-list');
+      list.textContent = t('loader-text');
+      try {
+        if (name === 'holders') {
+          query.disabled = true;
+          holders = await fetchAllHolders(code, issuer);
+          holders.sort((a, b) => b.balance - a.balance);
+          query.disabled = false;
+          renderHolders();
+        } else {
+          renderPools(await fetchAllPools(code, issuer));
+        }
+      } catch (error) {
+        if (signal?.aborted) return;
+        loaded.delete(name);
+        const retry = document.createElement('button');
+        retry.className = 'button is-small ml-2';
+        retry.textContent = t('retry');
+        retry.onclick = () => openPane(name);
+        list.replaceChildren(t('error-load-' + name), retry);
+      }
     }
-
-    const btnPools = document.getElementById('btn-pools');
-    if (btnPools) {
-        btnPools.addEventListener('click', (e) => {
-            e.preventDefault();
-            loadPools(code, issuer);
-        });
+    for (const button of root.querySelectorAll('[data-pane]')) {
+      button.onclick = () => openPane(button.dataset.pane);
     }
+    const copy = byId('copy-issuer');
+    copy.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(issuer);
+        copy.textContent = t('copied');
+        setTimeout(() => { copy.textContent = t('copy'); }, 1500);
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(byId('asset-issuer'));
+        window.getSelection().removeAllRanges();
+        window.getSelection().addRange(range);
+      }
+    };
 
     const btnCharts = document.getElementById('btn-charts');
     if (btnCharts) {
@@ -528,6 +536,6 @@ export async function init(params, i18n) {
     // Init
     loadAsset(code, issuer).then(() => {
         // Load extra metrics after main asset data to ensure non-blocking
-        loadExtraMetrics(code, issuer);
+        if (!signal?.aborted && !byId('asset-body').hidden) loadExtraMetrics(code, issuer);
     });
 }

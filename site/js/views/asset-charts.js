@@ -73,7 +73,13 @@ export async function init(params, i18n) {
     const chartsContainer = document.getElementById('charts-container');
     const errorBox = document.getElementById('error-box');
     const errorMsg = document.getElementById('error-message');
-    const tabs = document.querySelectorAll('.tabs li[data-res]'); // resolution tabs; the pair bar has tabs of its own
+    const root = document.querySelector('.charts-view');
+    const get = id => root.querySelector('#' + id);
+    const tabs = root.querySelectorAll('[data-res]');
+    const periods = root.querySelectorAll('[data-days]');
+    let days = null;
+    let visible = [];
+    let startTime = null;
     const loadMoreWrapper = document.getElementById('load-more-wrapper');
     const btnLoadMore = document.getElementById('btn-load-more');
     const volumeLogToggle = document.getElementById('volume-log-toggle');
@@ -151,17 +157,40 @@ export async function init(params, i18n) {
         },
     });
 
-    tabs.forEach(tab => {
-        tab.addEventListener('click', () => {
-            const newRes = parseInt(tab.dataset.res);
-            if (newRes === currentResolution) return;
-            tabs.forEach(t => t.classList.remove('is-active'));
-            tab.classList.add('is-active');
-            currentResolution = newRes;
-            if (!archive.pair) resetRange();
-            loadData('reload');
-        });
-    });
+    function highlightControls() {
+      for (const button of tabs) button.setAttribute('aria-pressed', String(+button.dataset.res === currentResolution));
+      for (const button of periods) button.setAttribute('aria-pressed', String(+button.dataset.days === days));
+    }
+
+    function selectRange(nextDays, resolution) {
+      if (resolution !== currentResolution && !archive.pair) resetRange();
+      currentResolution = resolution;
+      days = nextDays;
+      highlightControls();
+      loadData('reload');
+    }
+
+    for (const button of tabs) {
+      button.onclick = () => {
+        const resolution = +button.dataset.res;
+        if (resolution !== currentResolution) selectRange(days === 1 && resolution === DAY ? 7 : days, resolution);
+      };
+    }
+    for (const button of periods) {
+      button.onclick = () => {
+        const size = +button.dataset.days;
+        selectRange(size, size === 1 && currentResolution === DAY ? HOUR : currentResolution);
+      };
+    }
+    get('charts-theme').onclick = () => {
+      const html = document.documentElement;
+      const dark = html.dataset.theme ? html.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+      html.dataset.theme = dark ? 'light' : 'dark';
+    };
+    get('show-count').onchange = event => {
+      get('count-chart').parentElement.hidden = !event.target.checked;
+    };
+    highlightControls();
 
     btnLoadMore.addEventListener('click', () => loadData('more'));
     btnLoadMonth.addEventListener('click', () => loadData('month'));
@@ -180,6 +209,10 @@ export async function init(params, i18n) {
 
     async function selectPair(counter) {
         currentCounter = counter;
+        chartsContainer.classList.add('is-hidden');
+        baseCodeDisplay.textContent = baseCode + ' / ' + counter.code;
+        get('price-unit').textContent = counter.code;
+        get('volume-unit').textContent = baseCode;
         resetRange();
         resetArchive();
         updateControls();
@@ -219,10 +252,14 @@ export async function init(params, i18n) {
     async function loadData(action = 'reload') {
         if (!currentCounter) return;
         const run = ++runId;
+        if (action !== 'reload') days = null;
+        startTime = days ? Math.floor(Date.now() / currentResolution) * currentResolution - days * DAY + currentResolution : null;
+        highlightControls();
         setBusy(action);
         clearError();
         try {
             await loadChartJs();
+            if (!isCurrent(run)) return;
             if (archive.pair) await loadWithArchive(run, action);
             else await loadFromHorizon(run, action);
         } catch (e) {
@@ -239,6 +276,9 @@ export async function init(params, i18n) {
     }
 
     function setBusy(action) {
+        for (const button of [...tabs, ...periods]) button.disabled = action !== null;
+        chartsContainer.setAttribute('aria-busy', String(action !== null));
+        get('charts-loading').hidden = action === null;
         const active = { more: btnLoadMore, month: btnLoadMonth, year: btnLoadYear, all: btnLoadAll }[action] || null;
         [btnLoadMore, btnLoadMonth, btnLoadYear, btnLoadAll].forEach((b) => {
             b.classList.toggle('is-loading', b === active);
@@ -249,6 +289,16 @@ export async function init(params, i18n) {
     // --- Horizon only (pairs without an archive): page back 200 buckets per click ---
 
     async function loadFromHorizon(run, action) {
+        if (startTime !== null) {
+          const rows = await fetchHorizonRange(startTime, run);
+          if (!isCurrent(run)) return;
+          horizonRecords = rows;
+          rangeFrom = startTime;
+          noMoreData = false;
+          btnLoadMore.textContent = t('load-more');
+          render();
+          return;
+        }
         const params = horizonParams({ order: 'desc' });
         if (action === 'more' && rangeFrom !== null) {
             // To page backwards: end_time = timestamp_of_oldest_record
@@ -309,9 +359,9 @@ export async function init(params, i18n) {
 
     async function loadWithArchive(run, action) {
         const now = Date.now();
-        // At least PAGE_SIZE buckets are always shown, whatever the resolution
-        let from = Math.min(rangeFrom ?? Infinity, now - PAGE_SIZE * currentResolution);
-        const thisMonth = monthStart(from);
+        // Keep the original page size on first load. Extend from the selected range.
+        let from = startTime ?? Math.min(rangeFrom ?? Infinity, now - PAGE_SIZE * currentResolution);
+        const thisMonth = monthStart(rangeFrom ?? from);
         if (action === 'month') from = shiftMonths(thisMonth, -1);
         else if (action === 'year') from = shiftMonths(thisMonth, -12);
         else if (action === 'all') from = archive.earliest ?? shiftMonths(thisMonth, -ARCHIVE_PROBE_LIMIT);
@@ -319,7 +369,7 @@ export async function init(params, i18n) {
 
         // The archive is complete up to its last update; Horizon serves everything after it.
         const archiveEnd = archiveEndTime();
-        const fresh = await fetchHorizonRange(Math.max(from, archiveEnd));
+        const fresh = await fetchHorizonRange(Math.max(from, archiveEnd), run);
         if (!isCurrent(run)) return;
         horizonRecords = fresh;
         rangeFrom = from;
@@ -344,11 +394,11 @@ export async function init(params, i18n) {
      * No end_time: it must be epoch milliseconds and Horizon rejects it as soon as the adjusted
      * end is not after the start (e.g. today's incomplete day on the 1d tab).
      */
-    async function fetchHorizonRange(fromMs) {
+    async function fetchHorizonRange(fromMs, run) {
         const now = Date.now();
         const rows = new Map();
         let start = Math.floor(fromMs / currentResolution) * currentResolution;
-        for (let page = 0; page < MAX_PAGES && start <= now; page++) {
+        for (let page = 0; isCurrent(run) && page < MAX_PAGES && start <= now; page++) {
             const records = await fetchHorizon(horizonParams({ start_time: start, order: 'asc' }));
             records.forEach((r) => rows.set(parseInt(r.timestamp, 10), r));
             if (records.length < PAGE_SIZE) break;
@@ -490,6 +540,62 @@ export async function init(params, i18n) {
         appendRepoLink(archiveBannerText, '.');
     }
 
+    function readPoint(point, cursor) {
+      const label = get('chart-readout');
+      label.textContent = point ? [
+        formatBucketTime(point.t, currentResolution),
+        t('price') + ' ' + formatValue(point.avg) + ' ' + currentCounter.code,
+        t('volume') + ' ' + formatValue(point.base) + ' ' + baseCode,
+        t('trades-count') + ' ' + formatValue(point.count)
+      ].join('  ·  ') : t('no-trades');
+      for (const chart of [priceChart, volumeChart, countChart]) {
+        const frame = chart.canvas.parentElement;
+        frame.classList.toggle('tracking', Boolean(point && cursor));
+        if (point && cursor) frame.style.setProperty('--cursor', chart.scales.x.getPixelForValue(point.t) + 'px');
+      }
+    }
+
+    function track(chart, event) {
+      if (!visible.length || chartsContainer.getAttribute('aria-busy') === 'true') return;
+      const time = chart.scales.x.getValueForPixel(event.clientX - chart.canvas.getBoundingClientRect().left);
+      let low = 0;
+      let high = visible.length - 1;
+      while (low < high) {
+        const mid = (low + high) >> 1;
+        if (visible[mid].t < time) low = mid + 1;
+        else high = mid;
+      }
+      if (low && time - visible[low - 1].t < visible[low].t - time) low--;
+      readPoint(visible[low], true);
+    }
+
+    function updateSummary() {
+      const first = visible[0];
+      const last = visible.at(-1);
+      const delta = visible.length > 1 && first.avg > 0 ? (last.avg / first.avg - 1) * 100 : NaN;
+      get('last-price').textContent = formatValue(last?.avg);
+      const change = get('change');
+      change.textContent = Number.isFinite(delta) ? (delta > 0 ? '+' : '') + delta.toFixed(2) + '%' : '—';
+      change.className = delta > 0 ? 'has-text-success' : delta < 0 ? 'has-text-danger' : '';
+      let min = Infinity;
+      let max = -Infinity;
+      let volume = 0;
+      let count = 0;
+      for (const row of visible) {
+        if (Number.isFinite(row.avg)) {
+          min = Math.min(min, row.avg);
+          max = Math.max(max, row.avg);
+        }
+        volume += row.base;
+        count += row.count;
+      }
+      get('total-volume').textContent = formatValue(volume);
+      get('total-count').textContent = formatValue(count);
+      get('extremes').textContent = first ? t('min') + ' ' + formatValue(min) + ' · ' + t('max') + ' ' + formatValue(max) : '';
+      get('chart-dates').textContent = first ? formatDate(first.t) + ' – ' + formatDate(last.t) : '';
+      readPoint(last, false);
+    }
+
     function render() {
         // Unhide first: Chart.js measures the container when a chart is created
         chartsContainer.classList.remove('is-hidden');
@@ -500,6 +606,11 @@ export async function init(params, i18n) {
         } else {
             buckets = horizonRecords.map((r) => toBucket(parseInt(r.timestamp, 10), r));
         }
+        // Filter after merging: cached month files can extend outside a preset.
+        const cutoff = startTime ?? (archive.pair && rangeFrom !== null ? monthStart(rangeFrom) : null);
+        if (cutoff !== null) buckets = buckets.filter(b => b.t >= cutoff);
+        visible = buckets;
+        updateSummary();
         archive.used = buckets.some((b) => b.archived);
         archiveNoteText.textContent = t('archive-note');
         if (archive.used && !archiveNoteText.querySelector('a')) appendRepoLink(archiveNoteText, '.');
@@ -510,6 +621,13 @@ export async function init(params, i18n) {
         const maxBars = Math.max(60, Math.floor((volumeChart.width || 900) / 2));
         setBarData(volumeChart, `${t('volume')} (${baseCode})`, binForBars(buckets, 'base', maxBars, currentResolution));
         setBarData(countChart, t('trades-count'), binForBars(buckets, 'count', maxBars, currentResolution));
+        const padding = volumeChart.$binSize / 2;
+        for (const chart of [priceChart, volumeChart, countChart]) {
+          const axis = chart.options.scales.x;
+          axis.min = buckets.length ? Math.min(buckets[0].t, volumeChart.data.datasets[0].data[0].x) - padding : undefined;
+          axis.max = buckets.length ? buckets.at(-1).t + padding : undefined;
+          axis.offset = false;
+        }
         applyVolumeScale();
         priceChart.update('none');
         volumeChart.update('none');
@@ -552,18 +670,15 @@ export async function init(params, i18n) {
     }
 
     function createCharts() {
-        const tooltip = () => ({
-            mode: 'index',
-            intersect: false,
-            callbacks: {
-                title: (items) => {
-                    if (!items.length) return '';
-                    return formatBucketRange(items[0].parsed.x, items[0].chart.$binSize, currentResolution);
-                },
-                label: (ctx) => ` ${ctx.dataset.label}: ${formatValue(ctx.parsed.y)}`,
-            },
+        // Dense histories combine multiple intervals in one bar. Keep the bin total available.
+        const barTooltip = () => ({
+          callbacks: {
+            title: items => items.length ? formatBucketRange(items[0].parsed.x, items[0].chart.$binSize, currentResolution) : '',
+            label: ctx => ctx.dataset.label + ' · ' + formatValue(ctx.parsed.y)
+          }
         });
-        const yTicks = () => ({ callback: formatAxisValue });
+        const yTicks = () => ({ callback: formatAxisValue, maxTicksLimit: 5 });
+        const yAxis = () => ({ ticks: yTicks(), afterFit: axis => { axis.width = 72; } });
         const linearAxis = () => ({ type: 'linear', display: false });
         const timeAxis = () => ({
             type: 'linear',
@@ -589,14 +704,14 @@ export async function init(params, i18n) {
                     borderColor: 'rgb(75, 192, 192)',
                     borderWidth: 1.5,
                     tension: 0.1,
-                    pointRadius: 0,
+                    pointRadius: 1.5,
                 }],
             },
             options: {
                 ...common,
                 interaction: { intersect: false, mode: 'index' },
-                plugins: { decimation: { enabled: true, algorithm: 'min-max' }, tooltip: tooltip() },
-                scales: { x: timeAxis(), y: { ticks: yTicks() } },
+                plugins: { decimation: { enabled: true, algorithm: 'min-max' }, tooltip: { enabled: false }, legend: { display: false } },
+                scales: { x: timeAxis(), y: yAxis() },
             },
         });
 
@@ -611,8 +726,8 @@ export async function init(params, i18n) {
             },
             options: {
                 ...common,
-                plugins: { tooltip: tooltip() },
-                scales: { x: linearAxis(), y: { ticks: yTicks() } },
+                plugins: { tooltip: barTooltip(), legend: { display: false } },
+                scales: { x: linearAxis(), y: yAxis() },
             },
         });
 
@@ -621,17 +736,21 @@ export async function init(params, i18n) {
             data: {
                 datasets: [{
                     data: [],
-                    backgroundColor: 'rgba(255, 159, 64, 0.5)',
+                    backgroundColor: 'rgba(143, 109, 221, 0.65)',
                     borderWidth: 0,
                 }],
             },
             options: {
                 ...common,
-                plugins: { tooltip: tooltip() },
-                scales: { x: timeAxis(), y: { ticks: yTicks() } },
+                plugins: { tooltip: barTooltip(), legend: { display: false } },
+                scales: { x: timeAxis(), y: yAxis() },
             },
         });
         liveCharts = [priceChart, volumeChart, countChart];
+        for (const chart of liveCharts) {
+          chart.canvas.onpointermove = chart.canvas.onpointerdown = event => track(chart, event);
+          chart.canvas.onpointerleave = () => readPoint(visible.at(-1), false);
+        }
     }
 
     function appendRepoLink(parent, suffix) {

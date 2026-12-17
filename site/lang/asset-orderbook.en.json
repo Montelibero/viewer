@@ -1,5 +1,5 @@
 {
-  "back-to-asset": "Back to Asset",
+  "back-to-asset": "Back to asset",
   "orderbook": "Orderbook",
   "price-step": "Step",
   "select-counter": "Select Pair",
@@ -34,5 +34,23 @@
   "data-as-of": "Data as of {time}",
   "refresh": "Refresh",
   "stale-data": "Could not refresh, showing data as of {time}",
-  "error-load": "Failed to load the order book"
+  "error-load": "Failed to load the order book",
+  "theme": "Switch theme",
+  "best-bid": "Best bid",
+  "best-ask": "Best ask",
+  "mid": "Midpoint",
+  "spread": "Spread",
+  "depth": "Market depth",
+  "swap": "Swap",
+  "liquidity": "Liquidity",
+  "all": "All",
+  "auto": "Auto",
+  "empty": "No orders",
+  "ratio": "By total value on both sides across loaded levels",
+  "pair-info": "Pair details",
+  "loading": "Loading…",
+  "no-pool": "No pool for this pair",
+  "chart-error": "Charts unavailable",
+  "pool-error": "Could not load pool",
+  "level-value": "Level value"
 }

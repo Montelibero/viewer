@@ -1,49 +1,41 @@
-
-<section class="section">
-  <div class="container">
-    <div class="box">
-      <p class="title is-4" data-i18n="title">Stellar Viewer</p>
-
-      <!-- Subtitle/Help -->
-      <p class="subtitle is-7">
-        <span data-i18n="subtitle-prefix">Insert address </span>
-        <span class="is-mono">G...</span>,
-        <span data-i18n="subtitle-hash"> tx hash </span>
-        <span class="is-mono">[0-9a-f]{64}</span>,
-        <span data-i18n="subtitle-op"> op id </span>
-        <span class="is-mono" data-i18n="subtitle-op-format">number</span>,
-        <span data-i18n="subtitle-contract"> contract id </span>
-        <span class="is-mono">C...</span>,
-        <span data-i18n="subtitle-or"> or asset code </span>
-        <span class="is-mono">[a-zA-Z0-9]{3,12}</span>
-      </p>
-
-      <div id="latest-ledger" class="mt-2 mb-4 is-size-7 has-text-grey"></div>
-
-      <!-- Search Form -->
-      <div class="field">
-        <div class="control">
-          <input class="input is-medium" id="search-input" type="text" placeholder="GDLT... or hash...">
-        </div>
-      </div>
-      <div class="field">
-        <button class="button is-primary is-fullwidth" id="search-btn" data-i18n="search-button">Search</button>
-      </div>
-
-      <!-- Messages -->
-      <p class="help is-danger is-hidden" id="message"></p>
-
-      <!-- History -->
-      <div class="mt-4">
-        <p class="is-size-7 has-text-weight-semibold mb-2" data-i18n="history-title">History</p>
-        <ul class="is-size-7" id="history"></ul>
-      </div>
-
-      <!-- Assets Results -->
-      <div class="mt-4">
-        <p class="is-size-7 has-text-weight-semibold mb-2" data-i18n="asset-results-title">Assets</p>
-        <ul class="is-size-7" id="asset-results"></ul>
-      </div>
+<section class="viewer-home">
+  <button id="home-theme" class="button is-small is-light" data-i18n-aria-label="theme" data-i18n-title="theme">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg>
+  </button>
+  <div class="home-content">
+    <div class="has-text-centered">
+      <svg width="48" height="48" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+        <path d="M5 18a11.5 11.5 0 0 1 18-12M27 14A11.5 11.5 0 0 1 9 26M2 20 30 6M2 26 30 12"/>
+      </svg>
+      <h1 class="title mt-3 mb-2" data-i18n="title">Stellar Viewer</h1>
+      <p class="mb-5" data-i18n="subtitle"></p>
     </div>
+    <form role="search" class="home-search">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
+      </svg>
+      <input id="search-input" data-i18n-placeholder="input-placeholder" data-i18n-aria-label="input-label" type="search" autocomplete="off" spellcheck="false" aria-describedby="message">
+      <button class="button is-primary has-text-weight-semibold" id="search-btn" data-i18n="search-button"></button>
+    </form>
+    <p id="message" role="status"></p>
+    <div class="buttons are-small is-centered mt-4">
+      <span data-i18n="examples"></span>
+      <button class="button">MTL</button>
+      <button class="button">USDC</button>
+      <button class="button">XLM</button>
+    </div>
+    <p id="latest-ledger" class="has-text-centered is-size-7 mb-5"></p>
+    <section id="home-results" class="mb-5" hidden>
+      <div class="home-heading">
+        <h2 data-i18n="asset-results-title"></h2>
+        <button id="close-results" data-i18n="close"></button>
+      </div>
+      <ul id="asset-results" class="home-list"></ul>
+    </section>
+    <div class="home-heading">
+      <h2 data-i18n="history-title"></h2>
+      <button id="clear-history" data-i18n="clear"></button>
+    </div>
+    <ul id="history" class="home-list"></ul>
   </div>
 </section>

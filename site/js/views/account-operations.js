@@ -1,5 +1,5 @@
 import { assetLabelFull, renderOperationComponent } from '../operation-view.js';
-import { getHorizonURL } from '../common.js';
+import { shorten, getHorizonURL } from '../common.js';
 
 const horizonBase = getHorizonURL();
 
@@ -25,12 +25,14 @@ function matchesAmount(op, filter) {
             if (!/(amount|balance|limit|price|reserve)/i.test(key)) return;
             if (!/^\d+(?:\.\d+)?$/.test(val)) return;
             const num = parseFloat(val);
-            if (filter.op === '>' && num > filter.value) matched = true;
+            if (num < filter.min || num > filter.max) return;
+            if (!filter.op) matched = true;
+            else if (filter.op === '>' && num > filter.value) matched = true;
             else if (filter.op === '<' && num < filter.value) matched = true;
             else if (filter.op === '=' && num === filter.value) matched = true;
         });
     };
-    visit(op);
+    visit({ ...op, transaction: null });
     return matched;
 }
 
@@ -48,10 +50,10 @@ function matchesAsset(op, assetCode) {
             if (typeof val !== 'string') return;
             if (!/(asset|selling|buying)/i.test(key)) return;
             const upper = val.toUpperCase();
-            if (upper.includes(needle)) found = true;
+            if (upper.split(':')[0] === needle || (upper === 'NATIVE' && needle === 'XLM')) found = true;
         });
     };
-    visit(op);
+    visit({ ...op, transaction: null });
     return found;
 }
 
@@ -70,8 +72,33 @@ function isOutgoing(op, accountId) {
     return op.source_account === accountId || op.from === accountId;
 }
 
+function category(op, id) {
+  if (op.type.startsWith('path_payment')) return 'swap';
+  if (op.type === 'payment' || op.type === 'create_account') {
+    const from = op.from || op.funder || op.source_account;
+    const to = op.to || op.account;
+    if (to === id && from !== id) return 'in';
+    if (from === id && to !== id) return 'out';
+  }
+  return 'other';
+}
+
+function matchesQuery(op, query) {
+  if (!query) return true;
+  const values = [op.transaction?.memo, op.transaction_hash, op.type];
+  for (const [key, value] of Object.entries(op)) {
+    if (typeof value === 'string' && /asset|account|from|^to|issuer|funder|trustee|trustor|destination|contract/.test(key)) {
+      values.push(value === 'native' ? 'XLM' : value);
+    }
+  }
+  return values.some(value => value && String(value).toLowerCase().includes(query));
+}
+
 function applyFilters(list, filters) {
     return list.filter(op =>
+        (!filters.group || filters.group === category(op, filters.accountId)) &&
+        (!filters.exact || filters.exact === op.type) &&
+        matchesQuery(op, filters.query) &&
         matchesAmount(op, filters.amount) &&
         matchesAsset(op, filters.asset) &&
         matchesType(op, filters.types) &&
@@ -97,6 +124,10 @@ function exportToCsv(list, accountId) {
             to = op.to || '';
             token1 = assetLabelFull(op.asset_code || op.asset_type, op.asset_issuer);
             amount1 = op.amount || '';
+            if (op.type.startsWith('path_payment')) {
+              token2 = assetLabelFull(op.source_asset_code || op.source_asset_type, op.source_asset_issuer);
+              amount2 = op.source_amount || '';
+            }
         } else if (op.type === 'create_account') {
             to = op.account || '';
             token1 = 'XLM';
@@ -160,7 +191,8 @@ export async function init(params, i18n) {
         accountEl.innerHTML = '';
         const a = document.createElement('a');
         a.href = `/account/${encodeURIComponent(accountId)}`;
-        a.textContent = accountId;
+        a.textContent = shorten(accountId);
+        a.title = accountId;
         accountEl.appendChild(a);
     }
 
@@ -228,30 +260,113 @@ export async function init(params, i18n) {
         return data?._embedded?.records || [];
     }
 
-    function renderOperations(list) {
-        if (!container) return;
-        container.innerHTML = '';
+    const query = document.getElementById('ops-query');
+    const tabs = document.querySelectorAll('.ops-tabs button');
+    const panel = document.getElementById('ops-filters');
+    const toggle = document.getElementById('ops-toggle');
+    const exact = document.getElementById('ops-kind');
+    const minimum = document.getElementById('ops-min');
+    const maximum = document.getElementById('ops-max');
+    let group = null;
 
-        if (!list.length) {
-            container.innerHTML = `<p class="has-text-grey">${t('ops-empty')}</p>`;
-            return;
-        }
+    document.getElementById('ops-theme').onclick = () => {
+      const html = document.documentElement;
+      const dark = html.dataset.theme ? html.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+      html.dataset.theme = dark ? 'light' : 'dark';
+    };
+    toggle.onclick = () => {
+      panel.hidden = !panel.hidden;
+      toggle.setAttribute('aria-expanded', String(!panel.hidden));
+    };
 
-        list.forEach(op => {
-            const box = renderOperationComponent(op, t, {
-                showTransactionLink: true,
-                showSource: true,
-                allowLoadEffects: true
-            });
-            container.appendChild(box);
-        });
+    const types = new Set(['payment', 'create_account', 'path_payment_strict_send', 'path_payment_strict_receive',
+      'manage_sell_offer', 'manage_buy_offer', 'change_trust', 'manage_data', 'invoke_host_function']);
+    function addTypes() {
+      for (const op of operations) types.add(op.type);
+      const selected = exact.value;
+      exact.length = 1;
+      for (const type of types) exact.add(new Option(t(type, type), type));
+      exact.value = selected;
     }
 
+    function amountText(amount, asset) {
+      if (!amount) return '';
+      return String(amount).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '') + ' ' + (asset || 'XLM');
+    }
+
+    function renderOperations(list) {
+      container.replaceChildren();
+      if (!list.length) {
+        const empty = document.createElement('p');
+        empty.className = 'p-5 has-text-centered';
+        empty.textContent = t('ops-empty');
+        container.append(empty);
+        return;
+      }
+
+      const date = new Intl.DateTimeFormat(i18n.lang(), { dateStyle: 'long' });
+      const time = new Intl.DateTimeFormat(i18n.lang(), { timeStyle: 'short' });
+      const fragment = document.createDocumentFragment();
+      let day;
+      for (const op of list) {
+        const created = new Date(op.created_at);
+        const label = date.format(created);
+        if (label !== day) {
+          day = label;
+          const heading = document.createElement('h2');
+          heading.className = 'ops-day';
+          heading.textContent = day;
+          fragment.append(heading);
+        }
+
+        const kind = category(op, accountId);
+        const failed = op.transaction_successful === false || op.transaction?.successful === false;
+        const item = document.createElement('details');
+        item.className = 'ops-row';
+        const summary = document.createElement('summary');
+        summary.className = failed ? 'failed' : kind;
+        summary.innerHTML = '<time></time><span class="ops-icon"></span><span><b></b><small></small></span><strong></strong>';
+        summary.querySelector('time').textContent = time.format(created);
+        summary.querySelector('.ops-icon').textContent = failed ? '×' : { in: '↙', out: '↗', swap: '⇄', other: '◇' }[kind];
+        const name = t(op.type, op.type);
+        summary.querySelector('b').textContent = failed ? t('status-failed') + ' · ' + name : name;
+        const target = kind === 'in' ? op.from || op.funder : op.to || op.account;
+        summary.querySelector('small').textContent = shorten(target || op.asset_issuer || op.source_account);
+        const amount = summary.querySelector('strong');
+        if (kind === 'swap') {
+          amount.textContent = amountText(op.source_amount, op.source_asset_code) + ' → ' + amountText(op.amount, op.asset_code);
+        } else if (kind === 'in' || kind === 'out') {
+          const sign = failed ? '' : kind === 'in' ? '+ ' : '− ';
+          amount.textContent = sign + amountText(op.amount || op.starting_balance, op.asset_code);
+        } else if (op.selling_asset_type) {
+          amount.textContent = (op.selling_asset_code || 'XLM') + ' / ' + (op.buying_asset_code || 'XLM');
+        } else {
+          amount.textContent = op.asset_code || '';
+        }
+
+        item.append(summary);
+        item.ontoggle = () => {
+          if (!item.open || item.children.length > 1) return;
+          item.append(renderOperationComponent(op, t, {
+            showTransactionLink: true, showSource: true, allowLoadEffects: true
+          }));
+        };
+        fragment.append(item);
+      }
+      container.append(fragment);
+    }
+
+    const quick = () => ({ group, query: query.value.trim().toLowerCase() });
     const getFilters = () => {
-        const amountFilter = parseAmountFilter(document.getElementById('filter-amount')?.value ?? '', t);
+        const amountFilter = parseAmountFilter(document.getElementById('filter-amount').value, t);
+        const min = minimum.value.trim().replace(',', '.');
+        const max = maximum.value.trim().replace(',', '.');
+        const invalid = [min, max].some(v => v && !/^\d+(?:\.\d+)?$/.test(v)) || (min && max && Number(min) > Number(max));
         return {
-            amount: amountFilter?.error ? null : amountFilter,
-            amountError: amountFilter?.error || null,
+            ...quick(),
+            exact: exact.value,
+            amount: min || max ? { ...amountFilter, min: Number(min), max: max ? Number(max) : Infinity } : amountFilter,
+            amountError: invalid ? t('range-error') : amountFilter?.error,
             asset: (document.getElementById('filter-asset')?.value ?? '').trim().toUpperCase() || null,
             types: parseTypeTokens(document.getElementById('filter-type')?.value ?? ''),
             sourceOnly: document.getElementById('filter-source')?.checked || false,
@@ -264,7 +379,7 @@ export async function init(params, i18n) {
     // с опечаткой).
     const EMPTY_FILTERS = () => ({ amount: null, amountError: null, asset: null, types: [], sourceOnly: false, accountId });
 
-    const hasActiveFilters = (filters) => !!(filters.amount || filters.asset ||
+    const hasActiveFilters = (filters) => !!(filters.query || filters.group || filters.exact || filters.amount || filters.asset ||
         filters.types.length || filters.sourceOnly);
 
     const showFilterError = (filters) => {
@@ -284,17 +399,13 @@ export async function init(params, i18n) {
         // опечатке в полях молча не отрисует новые операции.
         // amountError сюда попасть не может: activeFilters валидирован,
         // EMPTY_FILTERS() всегда amountError: null.
-        const filters = activeFilters || EMPTY_FILTERS();
+        const filters = { ...(activeFilters || EMPTY_FILTERS()), ...quick() };
         hideFilterError();
 
         const list = applyFilters(operations, filters);
         renderOperations(list);
-        if (hasActiveFilters(filters)) {
-            setStatus('filtered', { shown: list.length, total: operations.length });
-        } else {
-            setStatus('ok');
-        }
-        if (loadMoreBtn) loadMoreBtn.disabled = !nextCursor;
+        setStatus('filtered', { shown: list.length, total: operations.length });
+        if (loadMoreBtn) loadMoreBtn.disabled = !nextCursor || filterLoadFailed;
     };
 
     const applyFilterAndReload = async () => {
@@ -390,8 +501,7 @@ export async function init(params, i18n) {
             operations = batch;
             nextCursor = batch.length < 50 ? null : batch[batch.length - 1].paging_token;
             activeFilters = null;
-            setStatus('ok');
-            renderOperations(operations);
+            applyAndRender();
         } catch (e) {
             if (sessionId !== currentSessionId) return;
             console.error(e);
@@ -424,7 +534,7 @@ export async function init(params, i18n) {
             try {
                 // При активном фильтре пачка 200: шаг 50 при разреженном фильтре
                 // почти всегда пуст и заставляет кликать многократно.
-                const limit = hasActiveFilters(activeFilters || EMPTY_FILTERS()) ? 200 : 50;
+                const limit = hasActiveFilters({ ...(activeFilters || EMPTY_FILTERS()), ...quick() }) ? 200 : 50;
                 const batch = await fetchOperations(accountId, { cursor: nextCursor, limit, signal });
                 if (sessionId !== currentSessionId) return;
                 if (!batch.length || batch.length < limit) {
@@ -450,11 +560,26 @@ export async function init(params, i18n) {
 
     if (btnApply) btnApply.addEventListener('click', applyFilterAndReload);
 
+    function selectGroup(value) {
+      group = value === 'all' ? null : value;
+      for (const tab of tabs) tab.setAttribute('aria-pressed', String(tab.dataset.kind === value));
+    }
+    tabs.forEach(tab => {
+      tab.onclick = () => {
+        selectGroup(tab.dataset.kind);
+        applyAndRender();
+      };
+    });
+    query.oninput = applyAndRender;
+
     const btnClear = document.getElementById('btn-clear-filter');
     const btnExport = document.getElementById('btn-export-csv');
     // Визуальная блокировка вспомогательных кнопок на время загрузки: клики всё
     // равно игнорируются isLoading, но активный вид выглядит как зависание.
     const setBusy = (busy) => {
+        query.disabled = busy;
+        tabs.forEach(tab => { tab.disabled = busy; });
+        if (!busy) addTypes();
         if (btnApply) btnApply.disabled = busy;
         if (loadMoreBtn) loadMoreBtn.disabled = busy || !nextCursor || filterLoadFailed;
         if (btnClear) btnClear.disabled = busy;
@@ -464,6 +589,8 @@ export async function init(params, i18n) {
         btnClear.addEventListener('click', () => {
             if (isLoading) return;
             clearError();
+            selectGroup('all');
+            query.value = minimum.value = maximum.value = exact.value = '';
             ['filter-amount', 'filter-asset', 'filter-type', 'filter-source'].forEach(id => {
                 const input = document.getElementById(id);
                 if (input) {
@@ -477,7 +604,7 @@ export async function init(params, i18n) {
         });
     }
 
-    ['filter-amount', 'filter-asset', 'filter-type', 'filter-source'].forEach(id => {
+    ['filter-amount', 'filter-asset', 'filter-type', 'filter-source', 'ops-min', 'ops-max', 'ops-query'].forEach(id => {
         const el = document.getElementById(id);
         if (el) {
             el.addEventListener('keydown', (e) => {
@@ -494,7 +621,7 @@ export async function init(params, i18n) {
             if (isLoading) return;
             // Экспорт отражает то, что на экране: по зафиксированным activeFilters,
             // а не по сырым значениям полей, которые пользователь мог поменять.
-            const filters = activeFilters || EMPTY_FILTERS();
+            const filters = { ...(activeFilters || EMPTY_FILTERS()), ...quick() };
             const list = applyFilters(operations, filters);
             exportToCsv(list, accountId);
         });

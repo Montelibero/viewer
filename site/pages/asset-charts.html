@@ -1,11 +1,12 @@
-    <section class="section">
-      <div class="container">
-        <div class="mb-4">
+    <section class="charts-view book-view">
+      <div class="book-content">
+        <div class="book-flex mb-4">
           <a class="button is-small is-light" id="btn-back" href="#" data-i18n="back-to-asset">Back</a>
+          <button id="charts-theme" data-i18n-aria-label="theme">◐</button>
         </div>
 
         <div class="box">
-            <h1 class="title is-5"><span data-i18n="charts-title">Charts</span> <span class="has-text-grey-light" id="base-code-display"></span></h1>
+            <h1 class="title is-5"><span id="base-code-display"></span></h1>
 
             <div id="pair-bar"></div>
 
@@ -15,46 +16,51 @@
             </div>
         </div>
 
+        <p id="charts-loading" class="mb-3" role="status" data-i18n="loading" hidden></p>
         <div id="charts-container" class="is-hidden">
-            <div class="tabs is-toggle is-small mb-4">
-              <ul>
-                <li data-res="900000"><a>15m</a></li>
-                <li class="is-active" data-res="3600000"><a>1h</a></li>
-                <li data-res="86400000"><a>1d</a></li>
-              </ul>
-            </div>
-
-            <div class="box">
-                <h6 class="title is-6 has-text-centered" data-i18n="price">Price</h6>
-                <div style="height: 300px; position: relative;">
-                    <canvas id="price-chart"></canvas>
+          <div class="box book-stats">
+            <div><small data-i18n="last-price"></small> <small id="price-unit"></small><strong id="last-price"></strong></div>
+            <div><small data-i18n="change"></small><strong id="change"></strong></div>
+            <div><small data-i18n="volume"></small> <small id="volume-unit"></small><strong id="total-volume"></strong></div>
+            <div><small data-i18n="trades-count"></small><strong id="total-count"></strong></div>
+          </div>
+          <div class="box">
+            <div class="book-flex mb-4">
+              <div>
+                <small data-i18n="period"></small>
+                <div class="book-sides">
+                  <button data-days="1" data-i18n="day"></button>
+                  <button data-days="7" data-i18n="week"></button>
+                  <button data-days="30" data-i18n="month"></button>
+                  <button data-days="90" data-i18n="quarter"></button>
+                  <button data-days="365" data-i18n="year"></button>
                 </div>
-            </div>
-
-            <div class="box">
-                <div class="level is-mobile mb-2">
-                    <div class="level-left">
-                        <h6 class="title is-6 has-text-centered mb-0" data-i18n="volume">Volume</h6>
-                    </div>
-                    <div class="level-right">
-                        <label class="checkbox">
-                            <input type="checkbox" id="volume-log-toggle">
-                            <span data-i18n="log-scale">Log Scale</span>
-                        </label>
-                    </div>
+              </div>
+              <div>
+                <small data-i18n="interval"></small>
+                <div class="book-sides">
+                  <button data-res="900000" data-i18n="minutes"></button>
+                  <button data-res="3600000" data-i18n="hour"></button>
+                  <button data-res="86400000" data-i18n="day"></button>
                 </div>
-                <div style="height: 200px; position: relative;">
-                    <canvas id="volume-chart"></canvas>
-                </div>
+              </div>
             </div>
-
-            <div class="box">
-                <h6 class="title is-6 has-text-centered" data-i18n="trades-count">Trades Count</h6>
-                <div style="height: 150px; position: relative;">
-                    <canvas id="count-chart"></canvas>
-                </div>
+            <p id="chart-readout"></p>
+            <div class="book-flex"><b data-i18n="price"></b><small id="extremes"></small></div>
+            <div class="chart-frame chart-price"><canvas id="price-chart"></canvas></div>
+            <div class="book-flex">
+              <b data-i18n="volume"></b>
+              <label><input type="checkbox" id="volume-log-toggle"> <span data-i18n="log-scale"></span></label>
             </div>
-
+            <div class="chart-frame"><canvas id="volume-chart"></canvas></div>
+            <div class="book-flex">
+              <b data-i18n="trades-count"></b>
+              <label><input type="checkbox" id="show-count" checked> <span data-i18n="btn-show"></span></label>
+            </div>
+            <div class="chart-frame"><canvas id="count-chart"></canvas></div>
+          </div>
+          <div class="box">
+            <div class="book-flex"><b data-i18n="history"></b><small id="chart-dates"></small></div>
             <!-- Pairs without an archive: page back through Horizon -->
             <div class="has-text-centered mt-4" id="load-more-wrapper">
                  <button class="button is-link is-light" id="btn-load-more" data-i18n="load-more">Load more data</button>
@@ -74,6 +80,7 @@
             <div class="notification is-light is-hidden mt-4" id="archive-note">
                 <span id="archive-note-text"></span>
             </div>
+          </div>
         </div>
 
         <article class="message is-danger is-hidden mt-4" id="error-box">

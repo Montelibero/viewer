@@ -25,5 +25,22 @@
   "archive-complete": "Historial completo cargado (desde {since})",
   "swap-pair": "Invertir par",
   "tab-orderbook": "Libro de órdenes",
-  "tab-charts": "Gráficos"
+  "tab-charts": "Gráficos",
+  "last-price": "Precio del último intervalo",
+  "change": "Variación del período",
+  "period": "Período",
+  "interval": "Intervalo",
+  "day": "1d",
+  "week": "7d",
+  "month": "30d",
+  "quarter": "90d",
+  "year": "1a",
+  "minutes": "15m",
+  "hour": "1h",
+  "history": "Datos históricos",
+  "theme": "Cambiar tema",
+  "no-trades": "Sin operaciones en este período",
+  "min": "Mín.",
+  "max": "Máx.",
+  "loading": "Cargando…"
 }

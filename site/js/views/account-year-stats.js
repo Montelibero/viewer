@@ -1,7 +1,6 @@
 import { getHorizonURL, setPageTitle, shorten } from '../common.js';
 import {
-  addOperation,
-  createYearStats,
+  createYearReport,
   deriveYearStats,
   formatAmount,
   yearBounds
@@ -46,14 +45,19 @@ export async function init(params, i18n, context = {}) {
   const backLink = document.getElementById('back-link');
   const loadingMsgEl = document.getElementById('loading-message');
   const loadingStatusEl = document.getElementById('loading-status');
-  const loadingContainer = document.getElementById('loading-container');
+  document.getElementById('year-theme').onclick = () => {
+    const html = document.documentElement;
+    const dark = html.dataset.theme ? html.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    html.dataset.theme = dark ? 'light' : 'dark';
+  };
 
   if (idEl) idEl.textContent = accountId;
   if (titleEl) titleEl.textContent = t('title', { year });
   if (backLink) backLink.href = `/account/${encodeURIComponent(accountId)}`;
   setPageTitle(t('page-title', { year }));
 
-  const stats = createYearStats(year, accountId);
+  const report = createYearReport(year, accountId);
+  const stats = report.all;
   const startedAt = Date.now();
   const updateProgress = () => {
     if (!isActive()) return;
@@ -74,8 +78,8 @@ export async function init(params, i18n, context = {}) {
   session.interval = setInterval(updateProgress, 1000);
 
   try {
-    await fetchOperations({ accountId, startTime, endTime, stats, signal, isActive, onProgress: updateProgress });
-    if (isActive()) renderStats(stats, i18n);
+    await fetchOperations({ accountId, startTime, endTime, signal, isActive, onProgress: updateProgress });
+    if (isActive()) mountReport(report, i18n);
   } catch (error) {
     if (isActive()) {
       console.error(error);
@@ -88,7 +92,7 @@ export async function init(params, i18n, context = {}) {
     if (currentSession === session) currentSession = null;
   }
 
-  async function fetchOperations({ accountId: id, startTime: start, endTime: end, stats: target, signal: abortSignal, isActive: active, onProgress }) {
+  async function fetchOperations({ accountId: id, startTime: start, endTime: end, signal: abortSignal, isActive: active, onProgress }) {
     const horizonBase = getHorizonURL();
     const url = new URL(`${horizonBase}/accounts/${encodeURIComponent(id)}/operations`);
     url.searchParams.set('limit', '200');
@@ -113,7 +117,7 @@ export async function init(params, i18n, context = {}) {
           reachedStart = true;
           break;
         }
-        addOperation(target, op);
+        report.add(op);
       }
       onProgress();
       if (reachedStart) break;
@@ -126,7 +130,58 @@ export async function init(params, i18n, context = {}) {
   }
 }
 
-function renderStats(stats, i18n) {
+function mountReport(report, i18n) {
+  const { t } = i18n;
+  const get = id => document.getElementById(id);
+  const modes = document.querySelectorAll('[data-mode]');
+  const flows = document.querySelectorAll('[data-flow]');
+  const feeComplete = deriveYearStats(report.all).feeComplete;
+  const senders = [...report.all.counterparties.values()].filter(person => person.incoming);
+  const mutual = senders.filter(person => person.outgoing).length;
+  const once = senders.filter(person => person.incoming === 1).length;
+  const counts = { mutual, once, repeat: senders.length - once, 'one-way': senders.length - mutual };
+  for (const [id, value] of Object.entries(counts)) get(id).textContent = value.toLocaleString(i18n.lang());
+
+  function showFlow(direction) {
+    for (const button of flows) button.setAttribute('aria-pressed', String(button.dataset.flow === direction));
+    renderFlows(report.all, t, direction);
+  }
+
+  function select(mode) {
+    for (const button of modes) button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
+    const stats = report[mode];
+    get('mode-label').textContent = t(mode);
+    get('mode-info').textContent = t(mode + '-info');
+    get('people-title').textContent = t(mode + '-people');
+    get('year-trading').hidden = mode === 'incoming';
+    get('sender-details').open = mode === 'incoming';
+    const cards = mode === 'incoming'
+      ? [['stat-payments', stats.payments], ['senders', senders.length], ['mutual', mutual], ['once', once]]
+      : [['stat-payments', stats.payments], ['stat-swaps', stats.swaps], ['stat-orders', stats.orders],
+        ['stat-unique-counterparties', stats.counterparties.size]];
+    get('year-cards').replaceChildren();
+    for (const [key, number] of cards) {
+      const card = document.createElement('div');
+      const value = document.createElement('strong');
+      value.textContent = number.toLocaleString(i18n.lang());
+      card.append(t(key), value);
+      get('year-cards').append(card);
+    }
+    renderStats(stats, i18n, report, mode, feeComplete);
+    showFlow({ own: 'sent', incoming: 'received', all: 'balance' }[mode]);
+  }
+
+  for (const button of flows) button.onclick = () => showFlow(button.dataset.flow);
+  for (const button of modes) {
+    const mode = button.dataset.mode;
+    button.querySelector('small').textContent = report[mode].total.toLocaleString(i18n.lang());
+    button.onclick = () => select(mode);
+  }
+  get('year-summary').hidden = false;
+  select('own');
+}
+
+function renderStats(stats, i18n, report, mode, feeComplete) {
   const { t } = i18n;
   const locale = i18n.lang();
   const derived = deriveYearStats(stats);
@@ -157,19 +212,15 @@ function renderStats(stats, i18n) {
   }).format(new Date(`${key}T00:00:00Z`));
 
   setText('stat-total-ops', count(stats.total));
-  setText('stat-orders', count(stats.orders));
-  setText('stat-swaps', count(stats.swaps));
-  setText('stat-payments', count(stats.payments));
   setText('stat-trustlines', count(stats.trustlines));
   setText('stat-data', count(stats.data));
-  setText('stat-fees', formatAmount(stats.feesStroops));
+  setText('stat-fees', formatAmount(report.all.feesStroops));
   setText('stat-failed', count(stats.failed));
   setText('stat-failure-rate', percent(derived.failureRate));
   setText('stat-month', derived.busiestMonth ? monthName(derived.busiestMonth.key) : '—');
   setText('stat-day', derived.favoriteDay ? t(`day-${derived.favoriteDay.key}`) : '—');
-  setText('stat-streak', derived.longestStreak ? `${count(derived.longestStreak)} ${t('unit-days')}` : '—');
+  setText('stat-streak', count(derived.longestStreak));
   setText('stat-active-days', count(derived.activeDays));
-  setText('stat-unique-counterparties', count(derived.uniqueCounterparties));
   setText('stat-busiest-date', derived.busiestDate
     ? `${dateName(derived.busiestDate.key)} · ${count(derived.busiestDate.count)}`
     : '—');
@@ -180,16 +231,17 @@ function renderStats(stats, i18n) {
 
   const feeNote = document.getElementById('fee-data-note');
   if (feeNote) {
-    feeNote.classList.toggle('is-hidden', derived.feeComplete);
-    feeNote.textContent = derived.feeComplete ? '' : t('fee-data-incomplete');
+    feeNote.classList.toggle('is-hidden', feeComplete);
+    feeNote.textContent = feeComplete ? '' : t('fee-data-incomplete');
   }
 
   renderPaymentAssets(stats, t, count);
   renderSwapPair(stats, t, count);
-  renderCounterparties(stats, t, count);
-  renderFlows(stats, t);
+  setText('daily-average', derived.activeDays ? (stats.total / derived.activeDays).toLocaleString(locale, { maximumFractionDigits: 1 }) : '—');
+  renderCounterparties(stats, t, count, mode);
+  renderCalendar(stats, t, dateName);
   renderOperationTypes(stats, t, count);
-  renderMonthlyActivity(stats, t, count, monthName);
+  renderMonthlyActivity(stats, t, count, monthName, report, locale);
 }
 
 function emptyMessage(element, t) {
@@ -243,7 +295,7 @@ function renderSwapPair(stats, t, count) {
   container.append(pair, operations);
 }
 
-function renderCounterparties(stats, t, count) {
+function renderCounterparties(stats, t, count, mode) {
   const container = document.getElementById('top-counterparties-list');
   if (!container) return;
   const records = [...stats.counterparties.values()]
@@ -266,7 +318,10 @@ function renderCounterparties(stats, t, count) {
       incoming: count(record.incoming),
       outgoing: count(record.outgoing),
     });
+    if (mode !== 'all') details.textContent = count(record.total);
+    row.className = 'year-rank';
     row.append(label, details);
+    addBar(row, record.total, records[0].total);
     container.appendChild(row);
   }
 }
@@ -275,16 +330,27 @@ function signedAmount(value) {
   return value > 0n ? `+${formatAmount(value)}` : formatAmount(value);
 }
 
-function renderFlows(stats, t) {
+function renderFlows(stats, t, direction) {
+  const balance = direction === 'balance';
+  const keys = balance ? ['flow-asset', 'flow-sent', 'flow-received', 'flow-net', 'flow-count']
+    : ['flow-asset', 'flow-' + direction, 'flow-count', 'average'];
+  const head = document.getElementById('flow-head');
+  head.replaceChildren();
+  for (const key of keys) {
+    const th = document.createElement('th');
+    th.textContent = t(key);
+    head.append(th);
+  }
+  const frequency = row => balance ? row.count : row[direction + 'Count'] || 0;
   const body = document.getElementById('flow-assets-body');
   if (!body) return;
-  const records = [...stats.flowAssets.values()]
-    .sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
+  const records = [...stats.flowAssets.values()].filter(frequency)
+    .sort((a, b) => frequency(b) - frequency(a) || a.key.localeCompare(b.key));
   body.replaceChildren();
   if (!records.length) {
     const row = document.createElement('tr');
     const cell = document.createElement('td');
-    cell.colSpan = 5;
+    cell.colSpan = keys.length;
     cell.className = 'has-text-grey has-text-centered';
     cell.textContent = t('no-data');
     row.appendChild(cell);
@@ -293,18 +359,15 @@ function renderFlows(stats, t) {
   }
   for (const record of records) {
     const row = document.createElement('tr');
-    const values = [
-      assetLabel(record),
-      formatAmount(record.received),
-      formatAmount(record.sent),
-      signedAmount(record.net),
-      String(record.count),
-    ];
+    const n = BigInt(frequency(record));
+    const values = balance
+      ? [assetLabel(record), formatAmount(record.sent), formatAmount(record.received), signedAmount(record.net), String(n)]
+      : [assetLabel(record), formatAmount(record[direction]), String(n), formatAmount((record[direction] + n / 2n) / n)];
     values.forEach((value, index) => {
       const cell = document.createElement('td');
       cell.textContent = value;
       if (index > 0) cell.className = 'has-text-right is-mono';
-      if (index === 3) cell.classList.add(record.net > 0n ? 'has-text-success' : record.net < 0n ? 'has-text-danger' : 'has-text-grey');
+      if (balance && index === 3) cell.classList.add(record.net > 0n ? 'has-text-success' : record.net < 0n ? 'has-text-danger' : 'has-text-grey');
       row.appendChild(cell);
     });
     body.appendChild(row);
@@ -327,36 +390,57 @@ function renderOperationTypes(stats, t, count) {
     const value = document.createElement('strong');
     value.textContent = count(operations);
     row.append(label, value);
+    row.classList.add('is-flex-wrap-wrap');
+    addBar(row, operations, stats.total);
     container.appendChild(row);
   }
 }
 
-function renderMonthlyActivity(stats, t, count, monthName) {
+function addBar(row, value, max) {
+  const bar = document.createElement('progress');
+  bar.value = value;
+  bar.max = max;
+  row.append(bar);
+}
+
+function renderMonthlyActivity(stats, t, count, monthName, report, locale) {
   const container = document.getElementById('month-activity');
-  if (!container) return;
+  const info = document.getElementById('month-info');
+  const short = new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' });
+  info.textContent = t('month-hint');
   container.replaceChildren();
-  const maximum = Math.max(1, ...stats.months.values());
-  for (const [month, operations] of stats.months) {
-    const localizedMonth = monthName(month);
-    const row = document.createElement('div');
-    row.className = 'is-flex is-align-items-center mb-2';
-    const label = document.createElement('span');
-    label.className = 'is-size-7 mr-3';
-    label.style.minWidth = '9rem';
-    label.textContent = localizedMonth;
-    const progress = document.createElement('progress');
-    progress.className = 'progress is-small is-info mb-0';
-    progress.max = maximum;
-    progress.value = operations;
-    progress.setAttribute('aria-label', t('month-operation-count', {
-      month: localizedMonth,
-      count: count(operations),
-    }));
-    const value = document.createElement('span');
-    value.className = 'is-size-7 has-text-right ml-3';
-    value.style.minWidth = '4rem';
-    value.textContent = count(operations);
-    row.append(label, progress, value);
-    container.appendChild(row);
+  const max = Math.max(1, ...stats.months.values());
+  for (const [month, n] of stats.months) {
+    const button = document.createElement('button');
+    const bar = document.createElement('i');
+    bar.style.height = 100 * n / max + '%';
+    button.title = t('month-operation-count', { month: monthName(month), count: count(n) });
+    button.append(count(n), bar, short.format(new Date(month + '-01T00:00:00Z')));
+    button.onclick = () => {
+      info.textContent = [monthName(month), ...['own', 'incoming', 'all'].map(key =>
+        t(key) + ' ' + count(report[key].months.get(month)))].join(' · ');
+    };
+    container.append(button);
+  }
+}
+
+function renderCalendar(stats, t, dateName) {
+  const grid = document.getElementById('year-days');
+  const info = document.getElementById('day-info');
+  const start = Date.UTC(+stats.year, 0, 1);
+  const end = Math.min(Date.UTC(+stats.year + 1, 0, 1), Date.now() + 1);
+  grid.replaceChildren();
+  info.textContent = t('calendar-hint');
+  for (let time = start; time < end; time += 86400000) {
+    const date = new Date(time);
+    const key = date.toISOString().slice(0, 10);
+    const n = stats.dates.get(key) || 0;
+    const cell = document.createElement('button');
+    if (time === start) cell.style.gridRowStart = (date.getUTCDay() + 6) % 7 + 1;
+    cell.title = dateName(key) + ' · ' + t('operations-count', { count: n });
+    cell.setAttribute('aria-label', cell.title);
+    cell.style.setProperty('--heat', n ? Math.min(1, .24 + Math.log2(n) * .2) : 0);
+    cell.onclick = cell.onmouseenter = cell.onfocus = () => { info.textContent = cell.title; };
+    grid.append(cell);
   }
 }

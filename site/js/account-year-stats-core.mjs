@@ -83,6 +83,7 @@ function updateFlow(stats, { from, to, sentAsset, sentAmount, receivedAsset, rec
     };
     const amount = scaledAmount(sentAmount);
     current.sent += amount;
+    current.sentCount = (current.sentCount || 0) + 1;
     current.net -= amount;
     touchedAssets.set(sentAsset.key, current);
     updateCounterparty(stats, to, 'outgoing');
@@ -97,6 +98,7 @@ function updateFlow(stats, { from, to, sentAsset, sentAmount, receivedAsset, rec
     };
     const amount = scaledAmount(receivedAmount);
     current.received += amount;
+    current.receivedCount = (current.receivedCount || 0) + 1;
     current.net += amount;
     touchedAssets.set(receivedAsset.key, current);
     updateCounterparty(stats, from, 'incoming');
@@ -290,4 +292,22 @@ export function deriveYearStats(stats) {
     failureRate: stats.total ? (stats.failed / stats.total) * 100 : 0,
     feeComplete,
   };
+}
+
+// Aggregate as each page arrives, without retaining Horizon responses.
+export function createYearReport(year, accountId) {
+  const own = createYearStats(year, accountId);
+  const incoming = createYearStats(year, accountId);
+  const all = createYearStats(year, accountId);
+  function add(op) {
+    addOperation(all, op);
+    const payment = op.type === 'payment' || SWAP_TYPES.has(op.type);
+    const source = (payment && op.from) || op.source_account;
+    if (source === accountId) {
+      addOperation(own, op);
+    } else if (payment && source && op.to === accountId && op.transaction_successful !== false) {
+      addOperation(incoming, op);
+    }
+  }
+  return { own, incoming, all, add };
 }

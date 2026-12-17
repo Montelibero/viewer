@@ -48,7 +48,7 @@
   "error-load-account": "Failed to load account",
   "error-unknown": "Unknown error while loading account.",
   "btn-estimate": "Estimate Balances",
-  "btn-year-rewind": "❄️ {year}: Rewind ❄️",
+  "btn-year-rewind": "Year in review {year}",
   "total-label": "Total",
   "label-offers": "Offers",
   "label-trustlines": "Trustlines",
@@ -62,5 +62,11 @@
   "btn-bsn-tags": "BSN Income Tags",
   "bsn-tags-title": "BSN Income Tags",
   "error-load-bsn-tags": "Failed to load BSN tags",
-  "bsn-tags-empty": "No income tags found."
+  "bsn-tags-empty": "No income tags found.",
+  "issued-tab": "Issued",
+  "filter": "Search by code or address",
+  "hide-zero": "Hide zero balances",
+  "no-match": "No matches",
+  "technical": "Technical information",
+  "theme": "Switch theme"
 }

@@ -345,11 +345,6 @@ export async function init(params, i18n) {
 
     let horizonOps = null;
     const body = document.getElementById('tx-body');
-    document.getElementById('tx-theme').onclick = () => {
-      const html = document.documentElement;
-      const dark = html.dataset.theme ? html.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-      html.dataset.theme = dark ? 'light' : 'dark';
-    };
 
     if (txHashEl) txHashEl.textContent = txHash;
 

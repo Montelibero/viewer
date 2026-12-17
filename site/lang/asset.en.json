@@ -74,5 +74,6 @@
   "auth_immutable": "Immutable flags",
   "auth_clawback_enabled": "Clawback enabled",
   "incomplete": "Insufficient data",
-  "retry": "Retry"
+  "retry": "Retry",
+  "explorers": "Other explorers"
 }

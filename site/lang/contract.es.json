@@ -21,5 +21,6 @@
   "value": "Valor",
   "type": "Tipo",
   "decimals": "Decimales",
-  "modified": "Último ledger modificado"
+  "modified": "Último ledger modificado",
+  "explorers": "Otros exploradores"
 }

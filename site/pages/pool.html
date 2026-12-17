@@ -1,9 +1,16 @@
 <section class="market-view pool-view">
   <div class="market-content">
 
-    <div class="market-line mb-4">
+    <div class="explorer-bar mb-4">
       <a class="button is-small is-light" href="/" data-i18n="back-home">На главную</a>
-      <button id="market-theme" data-i18n-aria-label="theme">◐</button>
+      <div class="explorers">
+        <button class="button is-small" aria-expanded="false" aria-controls="explorer-links" data-i18n="explorers"></button>
+        <div id="explorer-links">
+          <a id="btn-stellarx" target="_blank" rel="noreferrer" data-i18n="link-stellarx">StellarX</a>
+          <a id="btn-scopuly" target="_blank" rel="noreferrer" data-i18n="link-scopuly">Scopuly</a>
+          <a id="btn-expert" target="_blank" rel="noreferrer" data-i18n="link-expert">Stellar Expert</a>
+        </div>
+      </div>
     </div>
 
     <!-- HEADER -->
@@ -56,29 +63,6 @@
     <details class="box"><summary data-i18n="technical"></summary>
       <p class="is-mono is-size-7" id="pool-id">—</p>
 
-      <div class="mt-2 buttons">
-        <a class="button is-small is-link is-light"
-           id="btn-stellarx"
-           target="_blank"
-           rel="noreferrer"
-           data-i18n="link-stellarx">
-          StellarX
-        </a>
-        <a class="button is-small is-link is-light"
-           id="btn-scopuly"
-           target="_blank"
-           rel="noreferrer"
-           data-i18n="link-scopuly">
-          Scopuly
-        </a>
-        <a class="button is-small is-link is-light"
-           id="btn-expert"
-           target="_blank"
-           rel="noreferrer"
-           data-i18n="link-expert">
-          Stellar Expert
-        </a>
-      </div>
         <p class="is-size-7" id="pool-updated">—</p>
     </details>
   </div>

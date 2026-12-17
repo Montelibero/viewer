@@ -45,11 +45,6 @@ export async function init(params, i18n, context = {}) {
   const backLink = document.getElementById('back-link');
   const loadingMsgEl = document.getElementById('loading-message');
   const loadingStatusEl = document.getElementById('loading-status');
-  document.getElementById('year-theme').onclick = () => {
-    const html = document.documentElement;
-    const dark = html.dataset.theme ? html.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-    html.dataset.theme = dark ? 'light' : 'dark';
-  };
 
   if (idEl) idEl.textContent = accountId;
   if (titleEl) titleEl.textContent = t('title', { year });

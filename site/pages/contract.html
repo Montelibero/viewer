@@ -1,8 +1,14 @@
 <section class="market-view">
   <div class="market-content">
-    <div class="market-line mb-4">
+    <div class="explorer-bar mb-4">
       <a href="/" class="button is-small is-light" data-i18n="back-home"></a>
-      <button id="market-theme" data-i18n-aria-label="theme">◐</button>
+      <div class="explorers">
+        <button class="button is-small" aria-expanded="false" aria-controls="explorer-links" data-i18n="explorers"></button>
+        <div id="explorer-links">
+          <a id="btn-stellar-lab" target="_blank" rel="noreferrer">Stellar Lab</a>
+          <a id="btn-stellar-expert" target="_blank" rel="noreferrer">Stellar Expert</a>
+        </div>
+      </div>
     </div>
     <div class="box">
       <span class="tag is-primary is-light mb-2">Soroban</span>
@@ -15,8 +21,6 @@
       <div class="buttons mt-4">
         <a class="button is-primary" id="btn-operations" data-i18n="link-operations"></a>
         <a class="button is-light" id="btn-state" data-i18n="link-state"></a>
-        <a class="button is-light" id="btn-stellar-lab" target="_blank" rel="noreferrer">Stellar Lab ↗</a>
-        <a class="button is-light" id="btn-stellar-expert" target="_blank" rel="noreferrer">Stellar Expert ↗</a>
       </div>
     </div>
     <p id="error-text" role="alert" class="notification is-danger is-light" hidden></p>

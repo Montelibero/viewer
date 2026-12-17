@@ -22,11 +22,6 @@ export async function init(params, i18n, { signal } = {}) {
     let limit = 20;
     let supply = 0;
 
-    byId('asset-theme').onclick = () => {
-      const html = document.documentElement;
-      const dark = html.dataset.theme ? html.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-      html.dataset.theme = dark ? 'light' : 'dark';
-    };
 
     function distribution(record) {
       const balances = record.balances || {};
@@ -474,6 +469,8 @@ export async function init(params, i18n, { signal } = {}) {
         showError('error-invalid-asset');
         return;
     }
+
+    byId('btn-expert').href = 'https://stellar.expert/explorer/public/asset/' + encodeURIComponent(code + '-' + issuer);
 
     const loaded = new Set(['metrics']);
     async function openPane(name) {

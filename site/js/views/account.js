@@ -107,11 +107,6 @@ function setupPortfolio(accountId) {
   let active = 'balances';
 
   root.querySelector('#account-title').textContent = shorten(accountId);
-  root.querySelector('#account-theme').onclick = () => {
-    const html = document.documentElement;
-    const dark = html.dataset.theme ? html.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-    html.dataset.theme = dark ? 'light' : 'dark';
-  };
 
   function filter() {
     const term = search.value.trim().toLowerCase();
@@ -172,6 +167,13 @@ export async function init(params, i18n) {
     }
 
     setPageTitle('Account ' + shorten(canonicalAccountId));
+
+    // Keep explorers available even while Horizon is loading.
+    const address = encodeURIComponent(canonicalAccountId);
+    document.getElementById('btn-bsn').href = 'https://bsn.expert/accounts/' + address;
+    document.getElementById('btn-scopuly').href = 'https://scopuly.com/account/' + address;
+    document.getElementById('btn-stellarchain').href = 'https://stellarchain.io/accounts/' + address;
+    document.getElementById('btn-expert').href = 'https://stellar.expert/explorer/public/account/' + address;
 
     // Global click handler to close popovers
     function closePopovers() {
@@ -736,18 +738,10 @@ export async function init(params, i18n) {
         renderDataSection(account);
 
         const id = account.id;
-        const btnBsn = document.getElementById('btn-bsn');
-        const btnScopuly = document.getElementById('btn-scopuly');
-        const btnStellarchain = document.getElementById('btn-stellarchain');
-        const btnExpert = document.getElementById('btn-expert');
         const btnOperations = document.getElementById('btn-operations');
         const btnOffers = document.getElementById('btn-offers');
         const btnYearStats = document.getElementById('btn-year-stats');
 
-        if(btnBsn) btnBsn.href = `https://bsn.expert/accounts/${id}`;
-        if(btnScopuly) btnScopuly.href = `https://scopuly.com/account/${id}`;
-        if(btnStellarchain) btnStellarchain.href = `https://stellarchain.io/accounts/${id}`;
-        if(btnExpert) btnExpert.href = `https://stellar.expert/explorer/public/account/${id}`;
         if(btnOperations) btnOperations.href = `/account/${encodeURIComponent(id)}/operations`;
         if(btnOffers) btnOffers.href = `/account/${encodeURIComponent(id)}/offers`;
         if(btnYearStats) {

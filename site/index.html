@@ -2,6 +2,19 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
+  <script>
+    // Apply the selected palette before the first paint.
+    const systemTheme = matchMedia('(prefers-color-scheme: dark)');
+    let savedTheme;
+    try {
+      savedTheme = localStorage.getItem('viewer_theme');
+    } catch { /* Storage is optional. */ }
+    function applyTheme() {
+      document.documentElement.dataset.theme = savedTheme || (systemTheme.matches ? 'dark' : 'light');
+    }
+    applyTheme();
+    systemTheme.addEventListener('change', applyTheme);
+  </script>
   <title>Stellar Viewer · eurmtl</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,7 +24,7 @@
 <body>
 
   <!-- HEADER -->
-  <nav class="navbar is-light" role="navigation" aria-label="main navigation">
+  <nav class="navbar viewer-header" role="navigation" aria-label="main navigation">
     <div class="container">
       <div class="navbar-brand">
         <a class="navbar-item has-text-weight-bold" href="/">
@@ -25,6 +38,15 @@
               <div id="lang-switcher" style="display: contents">
                  <!-- Filled by JS -->
               </div>
+              <button class="button is-light" id="theme-toggle" data-i18n-title="theme" data-i18n-aria-label="theme">
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                  <g class="sun">
+                    <circle cx="12" cy="12" r="4"/>
+                    <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>
+                  </g>
+                  <path class="moon" d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/>
+                </svg>
+              </button>
               <button class="button is-small is-light" id="settings-btn" title="Settings">
                 <span class="icon is-small">
                   <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
@@ -78,6 +100,14 @@
   </div>
 
   <script>
+    document.getElementById('theme-toggle').onclick = () => {
+      savedTheme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      applyTheme();
+      try {
+        localStorage.setItem('viewer_theme', savedTheme);
+      } catch { /* Keep the selection for this session. */ }
+    };
+
     // Global version injected by Caddy
     window.APP_VERSION = '{{readFile "VERSION" | trim}}';
   </script>

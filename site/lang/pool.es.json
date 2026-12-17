@@ -33,5 +33,6 @@
   "error-load-holders": "No se pudieron cargar los holders",
   "error-unknown": "Error desconocido",
   "technical": "Detalles y enlaces",
-  "theme": "Cambiar tema"
+  "theme": "Cambiar tema",
+  "explorers": "Otros exploradores"
 }

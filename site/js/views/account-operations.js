@@ -269,11 +269,6 @@ export async function init(params, i18n) {
     const maximum = document.getElementById('ops-max');
     let group = null;
 
-    document.getElementById('ops-theme').onclick = () => {
-      const html = document.documentElement;
-      const dark = html.dataset.theme ? html.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-      html.dataset.theme = dark ? 'light' : 'dark';
-    };
     toggle.onclick = () => {
       panel.hidden = !panel.hidden;
       toggle.setAttribute('aria-expanded', String(!panel.hidden));

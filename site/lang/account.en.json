@@ -68,5 +68,6 @@
   "hide-zero": "Hide zero balances",
   "no-match": "No matches",
   "technical": "Technical information",
-  "theme": "Switch theme"
+  "theme": "Switch theme",
+  "explorers": "Other explorers"
 }

@@ -71,5 +71,6 @@
   "auth_immutable": "Indicadores inmutables",
   "auth_clawback_enabled": "Recuperación habilitada",
   "incomplete": "Datos insuficientes",
-  "retry": "Reintentar"
+  "retry": "Reintentar",
+  "explorers": "Otros exploradores"
 }

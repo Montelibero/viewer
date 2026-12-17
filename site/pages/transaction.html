@@ -1,8 +1,15 @@
 <section class="tx-view">
   <div class="tx-content">
-    <div class="is-flex is-justify-content-space-between mb-4">
+    <div class="explorer-bar mb-4">
       <a href="/" data-i18n="back-home"></a>
-      <button id="tx-theme" data-i18n-aria-label="tx-theme">◐</button>
+      <div class="explorers">
+        <button class="button is-small" aria-expanded="false" aria-controls="explorer-links" data-i18n="explorers"></button>
+        <div id="explorer-links">
+          <a id="btn-bsn" target="_blank" rel="noreferrer">BSN.expert</a>
+          <a id="btn-scopuly" target="_blank" rel="noreferrer" data-i18n="link-scopuly">Scopuly</a>
+          <a id="btn-expert" target="_blank" rel="noreferrer" data-i18n="link-expert">Stellar Expert</a>
+        </div>
+      </div>
     </div>
     <div class="box" id="tx-header-box">
       <div class="tx-flex">
@@ -92,21 +99,6 @@
         <details>
           <summary data-i18n="xdr-title"></summary>
           <pre><code id="xdr-raw"></code></pre>
-        </details>
-        <details>
-          <summary data-i18n="tx-external"></summary>
-          <div class="buttons">
-        <a class="button is-small is-link is-light" id="btn-bsn" target="_blank" rel="noreferrer">
-          BSN.expert
-        </a>
-        <a class="button is-small is-link is-light" id="btn-scopuly" target="_blank" rel="noreferrer" data-i18n="link-scopuly">
-          Scopuly
-        </a>
-        <a class="button is-small is-link is-light" id="btn-expert" target="_blank" rel="noreferrer" data-i18n="link-expert">
-          Stellar Expert
-        </a>
-
-          </div>
         </details>
       </div>
     </div>

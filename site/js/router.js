@@ -94,7 +94,23 @@ export async function router() {
 
 window.addEventListener('popstate', router);
 document.addEventListener('DOMContentLoaded', () => {
+    const explorerToggle = () => document.querySelector('.explorers button');
+    document.addEventListener('keydown', event => {
+      const toggle = explorerToggle();
+      if (event.key === 'Escape' && toggle?.getAttribute('aria-expanded') === 'true') {
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.focus();
+      }
+    });
+    document.addEventListener('focusin', event => {
+      if (!event.target.closest('.explorers')) explorerToggle()?.setAttribute('aria-expanded', 'false');
+    });
     document.body.addEventListener('click', e => {
+        const toggle = explorerToggle();
+        if (toggle) {
+          const open = toggle.contains(e.target) && toggle.getAttribute('aria-expanded') !== 'true';
+          toggle.setAttribute('aria-expanded', String(open));
+        }
         if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
         if (!(e.target instanceof Element)) return;
         const link = e.target.closest('a[href]');

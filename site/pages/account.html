@@ -1,8 +1,16 @@
 <section class="account-view">
   <div class="account-content">
-    <div class="is-flex is-justify-content-space-between mb-4">
+    <div class="explorer-bar mb-4">
       <a href="/" data-i18n="back-home"></a>
-      <button id="account-theme" data-i18n-aria-label="theme" data-i18n-title="theme">◐</button>
+      <div class="explorers">
+        <button class="button is-small" aria-expanded="false" aria-controls="explorer-links" data-i18n="explorers"></button>
+        <div id="explorer-links">
+          <a id="btn-bsn" target="_blank" rel="noreferrer">BSN.expert</a>
+          <a id="btn-scopuly" target="_blank" rel="noreferrer">Scopuly</a>
+          <a id="btn-stellarchain" target="_blank" rel="noreferrer">StellarChain</a>
+          <a id="btn-expert" target="_blank" rel="noreferrer">Stellar Expert</a>
+        </div>
+      </div>
     </div>
     <div class="box">
       <div class="account-head">
@@ -105,32 +113,6 @@
           <span data-i18n="sequence-label">Sequence</span>: <span id="seq">—</span><br>
           <span data-i18n="subentries-label">Subentries</span>: <span id="subentries">—</span>
         </p>
-        <div class="buttons mt-3">
-          <a class="button is-small is-link is-light"
-             id="btn-bsn"
-             target="_blank"
-             rel="noreferrer">
-            BSN.expert
-          </a>
-          <a class="button is-small is-link is-light"
-             id="btn-scopuly"
-             target="_blank"
-             rel="noreferrer">
-            Scopuly
-          </a>
-          <a class="button is-small is-link is-light"
-             id="btn-stellarchain"
-             target="_blank"
-             rel="noreferrer">
-            StellarChain
-          </a>
-          <a class="button is-small is-link is-light"
-             id="btn-expert"
-             target="_blank"
-             rel="noreferrer">
-            Stellar Expert
-          </a>
-        </div>
       </details>
     </div>
   </div>

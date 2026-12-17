@@ -82,11 +82,6 @@ function parseTypeTokens(raw) {
 export async function init(params, i18n, context = {}) {
     const root = document.querySelector('.market-view');
     const get = id => root.querySelector('#' + id);
-    get('market-theme').onclick = () => {
-      const html = document.documentElement;
-      const dark = html.dataset.theme ? html.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-      html.dataset.theme = dark ? 'light' : 'dark';
-    };
     const { t } = i18n;
     const [poolId] = params;
     const isActive = () => !context.signal?.aborted;

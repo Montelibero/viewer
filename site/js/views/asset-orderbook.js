@@ -104,11 +104,6 @@ export async function init(params, i18n) {
     let chartLoad;
     const format = new Intl.NumberFormat(i18n.lang(), { maximumFractionDigits: 7 });
 
-    get('book-theme').onclick = () => {
-      const html = document.documentElement;
-      const dark = html.dataset.theme ? html.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-      html.dataset.theme = dark ? 'light' : 'dark';
-    };
 
     async function drawDepth(run = runId) {
       if (get('book-depth').hidden) return;

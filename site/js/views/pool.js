@@ -5,15 +5,13 @@ const horizonBase = getHorizonURL();
 export async function init(params, i18n) {
     const root = document.querySelector('.market-view');
     const get = id => root.querySelector('#' + id);
-    get('market-theme').onclick = () => {
-      const html = document.documentElement;
-      const dark = html.dataset.theme ? html.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-      html.dataset.theme = dark ? 'light' : 'dark';
-    };
     const { t } = i18n;
     const [poolId] = params;
 
     setPageTitle('Pool ' + shorten(poolId));
+
+    get('btn-scopuly').href = 'https://scopuly.com/pool/' + poolId;
+    get('btn-expert').href = 'https://stellar.expert/explorer/public/liquidity-pool/' + poolId;
 
     // UI References
     const statusLabel = document.getElementById('status-label');
@@ -171,8 +169,6 @@ export async function init(params, i18n) {
 
         // External links
         const stellarXBtn = document.getElementById('btn-stellarx');
-        const scopulyBtn = document.getElementById('btn-scopuly');
-        const expertBtn = document.getElementById('btn-expert');
 
         const reserves = Array.isArray(pool.reserves) ? pool.reserves : [];
         const assetPathPart = (asset) => {
@@ -204,18 +200,6 @@ export async function init(params, i18n) {
                 stellarXBtn.href = '#';
                 stellarXBtn.classList.add('is-static');
             }
-        }
-
-        if (scopulyBtn) {
-            scopulyBtn.href = `https://scopuly.com/pool/${pool.id}`;
-            scopulyBtn.target = '_blank';
-            scopulyBtn.rel = 'noreferrer';
-        }
-
-        if (expertBtn) {
-            expertBtn.href = `https://stellar.expert/explorer/public/liquidity-pool/${pool.id}`;
-            expertBtn.target = '_blank';
-            expertBtn.rel = 'noreferrer';
         }
     }
 

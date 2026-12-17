@@ -16,11 +16,6 @@ export function link(type, value, label = shorten(String(value))) {
 export function setup(t, contractId) {
   const root = document.querySelector('.market-view');
   const get = id => root.querySelector('#' + id);
-  get('market-theme').onclick = () => {
-    const html = document.documentElement;
-    const dark = html.dataset.theme ? html.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-    html.dataset.theme = dark ? 'light' : 'dark';
-  };
   if (contractId) {
     get('contract-id').textContent = contractId;
     if (get('btn-back-contract')) get('btn-back-contract').href = '/contract/' + contractId;

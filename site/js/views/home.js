@@ -34,14 +34,6 @@ function loadHistory() {
 export async function init(params, { t, lang }, { signal } = {}) {
   setPageTitle();
   const root = document.querySelector('.viewer-home');
-  const theme = root.querySelector('#home-theme');
-  document.getElementById('settings-btn')?.before(theme);
-  signal?.addEventListener('abort', () => theme.remove(), { once: true });
-  theme.onclick = () => {
-    const html = document.documentElement;
-    const dark = html.dataset.theme ? html.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-    html.dataset.theme = dark ? 'light' : 'dark';
-  };
   const input = root.querySelector('#search-input');
   const message = root.querySelector('#message');
   const ledger = root.querySelector('#latest-ledger');

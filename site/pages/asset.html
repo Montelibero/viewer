@@ -1,8 +1,14 @@
 <section class="asset-view">
   <div class="asset-content">
-    <div class="asset-line mb-4">
+    <div class="explorer-bar mb-4">
       <a href="/" data-i18n="back-home"></a>
-      <button id="asset-theme" data-i18n-aria-label="theme">◐</button>
+      <div class="explorers">
+        <button class="button is-small" aria-expanded="false" aria-controls="explorer-links" data-i18n="explorers"></button>
+        <div id="explorer-links">
+          <a id="btn-expert" target="_blank" rel="noreferrer">Stellar Expert</a>
+          <a id="btn-toml" target="_blank" rel="noopener noreferrer" data-i18n="link-toml" hidden></a>
+        </div>
+      </div>
     </div>
     <div class="box">
       <div class="asset-line">
@@ -90,7 +96,6 @@
           <summary data-i18n="links-title"></summary>
           <div id="asset-type"></div>
           <div id="asset-contract"></div>
-          <a id="btn-toml" target="_blank" rel="noopener noreferrer" data-i18n="link-toml" hidden></a>
         </details>
       </div>
     </div>

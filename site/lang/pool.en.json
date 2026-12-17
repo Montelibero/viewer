@@ -33,5 +33,6 @@
   "error-load-holders": "Failed to load holders",
   "error-unknown": "Unknown error",
   "technical": "Details and links",
-  "theme": "Switch theme"
+  "theme": "Switch theme",
+  "explorers": "Other explorers"
 }

@@ -71,5 +71,6 @@
   "tx-summary": "Transaction summary",
   "tx-result": "Execution result",
   "tx-external": "External explorers",
-  "tx-theme": "Switch theme"
+  "tx-theme": "Switch theme",
+  "explorers": "Other explorers"
 }

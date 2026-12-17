@@ -914,3 +914,21 @@ pre {
 .market-view #ratio > div { height: 100%; background: var(--bulma-primary); }
 .market-view .missing-code { font-size: 5rem; font-weight: 800; color: var(--bulma-primary-on-scheme); }
 .market-view #recovery { max-width: 34rem; margin: 1.5rem auto; }
+
+.mtla-lead {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(1rem, 3vw, 2rem);
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--bulma-primary) 10%, var(--bulma-scheme-main));
+}
+#mtla-percent { font-size: clamp(2.6rem, 6vw, 4rem); line-height: 1.2; letter-spacing: -.045em; }
+#mtla strong { color: var(--bulma-primary-on-scheme); }
+#mtla-result { font-weight: 600; }
+#mtla-dots { display: flex; gap: 3px; margin: 1.3rem 0 .6rem; }
+#mtla-dots span { flex: 1; height: 1.6rem; border-radius: 4px; background: var(--bulma-border); }
+#mtla-metrics > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; }
+#mtla-metrics > div + div { margin-top: .9rem; }
+#mtla-metrics progress { height: .4rem; margin: .35rem 0; }
+#mtla-awards .tag { white-space: normal; height: auto; padding-block: .35rem; }

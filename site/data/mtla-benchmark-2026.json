@@ -1,0 +1,26 @@
+{
+  "account": "GCNVDZIHGX473FEI7IXCUAEXUJ4BGCKEMHF36VYP5EMS7PX2QBLAMTLA",
+  "through": "2026-12-17T15:58:13Z",
+  "signers": [
+    {"key":"GA4XOEQF4VQXWGJZQBIYWGBKZXGCELLRT6NBELGEB3KHP7J362BSMSIV","tx":18,"days":11,"recipients":3,"mutual":2,"streak":2},
+    {"key":"GANBSBRDQZYFM5JARFTW3OXNWSKSTIDYFBOSWHEI5K4LWSIZNCARL2CM","tx":1,"days":1,"recipients":0,"mutual":0,"streak":1},
+    {"key":"GB6RYBQP2KUWPJQGJVEFCQJ2R5I4PFV3PEVW7W3K3QDBWJUPP3MR4BY5","tx":233,"days":131,"recipients":38,"mutual":18,"streak":7},
+    {"key":"GAZTQZRUCCHSJPJ6L3AVBSZARFY5MD7UJTSASWC62NSPBXVGMMBFQVCQ","tx":68,"days":52,"recipients":13,"mutual":6,"streak":3},
+    {"key":"GCBYFK7FDKGNT4ZSDHE5M42JJT2BJJCJ4QGR2VLEROPF3G5523MFAT5R","tx":217,"days":132,"recipients":44,"mutual":13,"streak":5},
+    {"key":"GA5Q2PZWIHSCOHNIGJN4BX5P42B4EMGTYAS3XCMAHEHCFFKCQQ3ZX34A","tx":100,"days":65,"recipients":4,"mutual":3,"streak":6},
+    {"key":"GCCHA423CKDSL4JPPBWZJXEMZK4DUHQG6RUIGJDR66HNTXSUQRQCPSK7","tx":248,"days":104,"recipients":31,"mutual":14,"streak":9},
+    {"key":"GCPJUXPETZEIJNEAAEO2LGZIA6IQNNWGOHPNP4ZQECDS6IKKIGJO5LFV","tx":305,"days":126,"recipients":12,"mutual":6,"streak":5},
+    {"key":"GBMMVJJ5NUNL5767XPRQSWOIUH6SCZGAJRGSJPCY35A47U26V54IY7YP","tx":416,"days":88,"recipients":39,"mutual":21,"streak":7},
+    {"key":"GCQVCSHGR6446QVM3HUCLFFCUFEIK2ALTNMBAIXP57CVRNG5VL3RZJZ2","tx":3,"days":1,"recipients":0,"mutual":0,"streak":1},
+    {"key":"GCPOWDQQDVSAQGJXZW3EWPPJ5JCF4KTTHBYNB4U54AKQVDLZXLLYMXY7","tx":394,"days":165,"recipients":68,"mutual":21,"streak":9},
+    {"key":"GDH25HPTORZCNYJPOEBFLQJ76LAGSWQD3F5H22HT37MHEZGYWD3KD77W","tx":170,"days":105,"recipients":24,"mutual":8,"streak":4},
+    {"key":"GDIWYLCDWPXEXFWUI7PGO64UFYWYDIVCXQWD2IKHM3WYFEXA2E4ZOC4Z","tx":328,"days":45,"recipients":3,"mutual":0,"streak":3},
+    {"key":"GDD3UB5LUIIMIFIYX2NLZGO4UYBR6N3TAROPFTD5V35PDDZ77Q2TJZCP","tx":471,"days":140,"recipients":35,"mutual":18,"streak":7},
+    {"key":"GDLWRGX2NJZZD3WYZPEHHQDQWIKHJBF2BOYHAC46YOVGNQETFQWR22TG","tx":22,"days":11,"recipients":2,"mutual":0,"streak":2},
+    {"key":"GDQEPAV5JXUMQMBHCPMPXYSHV2SNLQIQDD7YWF3S5VDKJ6FPVF3STCDI","tx":7,"days":6,"recipients":2,"mutual":1,"streak":1},
+    {"key":"GDV3OF6AUAAAAPKT3W4WB6ACJF5O6DRKRWFFZRGZ4U4T3RKT6HYDMPXH","tx":194,"days":105,"recipients":22,"mutual":7,"streak":4},
+    {"key":"GDUMK6YJZ6ZC72CAMVHLUHLIFTNSLD7WFWO75Q3T2EOEW75XWH4PNSOZ","tx":512,"days":227,"recipients":98,"mutual":36,"streak":9},
+    {"key":"GDLTH4KKMA4R2JGKA7XKI5DLHJBUT42D5RHVK6SS6YHZZLHVLCWJAYXI","tx":258,"days":92,"recipients":22,"mutual":8,"streak":7},
+    {"key":"GBYH3M3REQM3WQOJY26FYORN23EXY22FWBHVZ74TT5GYOF22IIA7YSOX","tx":490,"days":188,"recipients":38,"mutual":12,"streak":9}
+  ]
+}

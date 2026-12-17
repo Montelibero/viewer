@@ -73,5 +73,15 @@
   "month-hint": "Selecciona un mes para comparar",
   "average": "Transferencia media",
   "balance": "Balance",
-  "theme": "Cambiar tema"
+  "theme": "Cambiar tema",
+  "mtla-title": "Comparación con los firmantes de MTLA",
+  "mtla-result": "Hiciste más transacciones que {ahead} de {total} firmantes",
+  "mtla-values": "Tu resultado {value} · Mediana {median}",
+  "mtla-tx": "Transacciones",
+  "mtla-days": "Días activos",
+  "mtla-recipients": "Destinatarios únicos",
+  "mtla-mutual": "Contrapartes mutuas",
+  "mtla-streak": "Días consecutivos",
+  "mtla-record": "Mejor resultado · {metric}",
+  "mtla-period": "Desde principios de año hasta el {date} UTC. Los porcentajes indican la proporción de firmantes con un resultado inferior. Se excluye tu cuenta."
 }

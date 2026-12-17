@@ -73,5 +73,15 @@
   "month-hint": "Select a month to compare",
   "average": "Average transfer",
   "balance": "Balance",
-  "theme": "Switch theme"
+  "theme": "Switch theme",
+  "mtla-title": "Comparison with MTLA signers",
+  "mtla-result": "You made more transactions than {ahead} of {total} signers",
+  "mtla-values": "You {value} · Median {median}",
+  "mtla-tx": "Transactions",
+  "mtla-days": "Active days",
+  "mtla-recipients": "Unique recipients",
+  "mtla-mutual": "Mutual counterparties",
+  "mtla-streak": "Longest streak",
+  "mtla-record": "Highest score · {metric}",
+  "mtla-period": "From the start of the year through {date} UTC. Percentages show the share of signers with a lower result. Your account is excluded."
 }

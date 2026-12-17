@@ -58,6 +58,9 @@ export async function init(params, i18n, context = {}) {
 
   const report = createYearReport(year, accountId);
   const stats = report.all;
+  const snapshot = year === '2026' ? loadBenchmark(signal) : null;
+  let benchmark;
+  let comparable = report;
   const startedAt = Date.now();
   const updateProgress = () => {
     if (!isActive()) return;
@@ -79,7 +82,10 @@ export async function init(params, i18n, context = {}) {
 
   try {
     await fetchOperations({ accountId, startTime, endTime, signal, isActive, onProgress: updateProgress });
-    if (isActive()) mountReport(report, i18n);
+    if (isActive()) {
+      mountReport(report, i18n);
+      if (benchmark) renderBenchmark(benchmark, comparable, i18n);
+    }
   } catch (error) {
     if (isActive()) {
       console.error(error);
@@ -109,8 +115,17 @@ export async function init(params, i18n, context = {}) {
       const data = await response.json();
       if (!active()) return;
       const records = data?._embedded?.records || [];
-      if (!records.length) break;
 
+
+      // Horizon returns newest first. Only build a second report if the
+      // account has activity after the snapshot, using the same pages.
+      if (!cursor && snapshot) {
+        benchmark = await snapshot;
+        if (benchmark && records[0]?.created_at > benchmark.through) {
+          comparable = createYearReport(year, accountId);
+        }
+      }
+      if (!records.length) break;
       for (const op of records) {
         if (op.created_at >= end) continue;
         if (op.created_at < start) {
@@ -118,6 +133,7 @@ export async function init(params, i18n, context = {}) {
           break;
         }
         report.add(op);
+        if (comparable !== report && op.created_at <= benchmark.through) comparable.add(op);
       }
       onProgress();
       if (reachedStart) break;
@@ -153,6 +169,7 @@ function mountReport(report, i18n) {
     get('mode-label').textContent = t(mode);
     get('mode-info').textContent = t(mode + '-info');
     get('people-title').textContent = t(mode + '-people');
+    get('mtla').hidden = mode !== 'own' || !get('mtla-result').textContent;
     get('year-trading').hidden = mode === 'incoming';
     get('sender-details').open = mode === 'incoming';
     const cards = mode === 'incoming'
@@ -443,4 +460,81 @@ function renderCalendar(stats, t, dateName) {
     cell.onclick = cell.onmouseenter = cell.onfocus = () => { info.textContent = cell.title; };
     grid.append(cell);
   }
+}
+
+async function loadBenchmark(signal) {
+  try {
+    const url = new URL('../../data/mtla-benchmark-2026.json', import.meta.url);
+    const response = await fetch(url, { signal });
+    if (!response.ok) return null;
+    const data = await response.json();
+    const valid = data.signers.every(row => ['tx', 'days', 'recipients', 'mutual', 'streak']
+      .every(key => Number.isSafeInteger(row[key]) && row[key] >= 0));
+    if (valid && data.signers.length > 1 && Number.isFinite(Date.parse(data.through))) return data;
+  } catch (error) {
+    if (!signal.aborted) console.warn('MTLA snapshot unavailable', error);
+  }
+  return null;
+}
+
+function renderBenchmark(snapshot, { own, incoming }, { t, lang }) {
+  const get = id => document.getElementById('mtla-' + id);
+  const peers = snapshot.signers.filter(row => row.key !== own.accountId);
+  if (!peers.length || own.transactionsWithoutHash) return;
+  const derived = deriveYearStats(own);
+  const values = {
+    tx: own.transactionsSeen.size,
+    days: derived.activeDays,
+    recipients: own.counterparties.size,
+    mutual: [...own.counterparties.keys()].filter(id => incoming.counterparties.has(id)).length,
+    streak: derived.longestStreak,
+  };
+  const locale = lang();
+  const format = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 });
+  for (const [key, value] of Object.entries(values)) {
+    const sorted = peers.map(row => row[key]).sort((a, b) => a - b);
+    const n = sorted.length;
+    const ahead = sorted.filter(other => other < value).length;
+    const median = (sorted[Math.floor((n - 1) / 2)] + sorted[Math.floor(n / 2)]) / 2;
+    const percent = format.format(ahead / n);
+    const caption = t('mtla-values', {
+      value: value.toLocaleString(locale), median: median.toLocaleString(locale),
+    });
+    if (key === 'tx') {
+      get('percent').textContent = percent;
+      get('result').textContent = t('mtla-result', { ahead, total: n });
+      get('count').textContent = caption;
+      for (let i = 0; i < n; i++) {
+        const dot = document.createElement('span');
+        if (i < ahead) dot.className = 'has-background-primary';
+        get('dots').append(dot);
+      }
+    } else {
+      const metric = document.createElement('div');
+      const label = document.createElement('b');
+      label.textContent = t('mtla-' + key);
+      const rank = document.createElement('strong');
+      rank.textContent = percent;
+      const bar = document.createElement('progress');
+      bar.className = 'progress is-primary is-small';
+      bar.max = n;
+      bar.value = ahead;
+      bar.setAttribute('aria-label', label.textContent);
+      const details = document.createElement('small');
+      details.textContent = caption;
+      metric.append(label, rank, bar, details);
+      get('metrics').append(metric);
+    }
+    if (ahead === n) {
+      const badge = document.createElement('span');
+      badge.className = 'tag is-primary is-light';
+      badge.textContent = '🏆 ' + t('mtla-record', { metric: t('mtla-' + key) });
+      get('awards').hidden = false;
+      get('awards').append(badge);
+    }
+  }
+  get('period').textContent = t('mtla-period', {
+    date: new Date(snapshot.through).toLocaleString(locale, { timeZone: 'UTC' }),
+  });
+  document.getElementById('mtla').hidden = false;
 }

@@ -847,6 +847,50 @@ html[data-theme="dark"] .data-value-box {
 .market-view pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .market-view #execution svg { width: 100%; display: block; }
 .market-view #trade-readout { font-variant-numeric: tabular-nums; min-height: 1.5rem; }
+.account-offers-view .offer-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 55fr 45fr;
+  gap: .3rem .5rem;
+  align-items: baseline;
+  padding-left: 1rem;
+  color: var(--bulma-text);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.account-offers-view .offer-row::before {
+  content: '';
+  position: absolute;
+  inset: 1rem auto 1rem 0;
+  width: 3px;
+  border-radius: 3px;
+  background: #99aceb;
+}
+.account-offers-view .offer-row:hover::before { background: var(--bulma-link-text); }
+.account-offers-view .offer-pair {
+  display: grid;
+  grid-template-columns: min(7rem, 42%) 1.5em 1fr;
+  align-items: baseline;
+  color: var(--bulma-text-weak);
+}
+.account-offers-view .offer-pair span,
+.account-offers-view .offer-price strong {
+  color: var(--bulma-text-strong);
+  font-weight: 600;
+}
+.account-offers-view .offer-pair span:first-child { color: var(--bulma-link-text); }
+.account-offers-view .offer-price,
+.account-offers-view .offer-row small { text-align: right; }
+.account-offers-view .offer-price span,
+.account-offers-view .offer-row small {
+  color: var(--bulma-text-weak);
+  font-size: .75rem;
+}
+.account-offers-view .offer-amounts { font-size: .9rem; }
+@media (max-width: 600px) {
+  .account-offers-view .offer-row { padding-left: .65rem; font-size: .875rem; }
+  .account-offers-view .offer-amounts { font-size: .8rem; }
+}
 .market-cursor::after { content: ''; position: absolute; inset: 0 auto 0 var(--x); border-left: 1px dashed currentColor; pointer-events: none; }
 @media (max-width: 600px) {
   .market-view { padding: 1rem .6rem; }

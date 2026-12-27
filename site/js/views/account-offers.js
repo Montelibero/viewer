@@ -62,7 +62,7 @@ export async function init(params, i18n, context = {}) {
     let offers = [];
     let nextCursor = null;
     let isLoading = false;
-    let currentSort = { column: null, direction: 'asc' }; // 'asc' or 'desc'
+    const currentSort = { column: 'id', direction: 'desc' };
 
     function setStatus(state) {
         if (!statusLabel) return;
@@ -180,6 +180,7 @@ export async function init(params, i18n, context = {}) {
         const y = key(b);
         return (x < y ? -1 : x > y ? 1 : 0) * (direction === 'asc' ? 1 : -1);
       });
+      const trim = value => value.includes('.') ? value.replace(/\.?0+$/, '') : value;
       let previous;
       for (const offer of list) {
         if (!column && previous !== pairKey(offer)) {
@@ -189,16 +190,23 @@ export async function init(params, i18n, context = {}) {
           tbody.append(heading);
         }
         const row = document.createElement('a');
-        row.className = 'market-line market-row';
+        row.className = 'market-row offer-row';
         row.href = '/offer/' + encodeURIComponent(offer.id);
         const price = Number(offer.price);
         const sell = getAssetCode(offer.selling);
         const buy = getAssetCode(offer.buying);
-        row.innerHTML = '<span><b></b><small></small></span><span class="has-text-right"><b></b><small></small></span>';
-        row.firstChild.firstChild.textContent = offer.amount + ' ' + sell + ' → ≈ ' + (Number(offer.amount) * price).toFixed(7) + ' ' + buy;
-        row.firstChild.lastChild.textContent = '#' + offer.id + ' · ' + formatDate(offer.last_modified_time);
-        row.lastChild.firstChild.textContent = offer.price + ' ' + buy + '/' + sell;
-        row.lastChild.lastChild.textContent = (1 / price).toFixed(7) + ' ' + sell + '/' + buy;
+        row.innerHTML = `
+          <span class="offer-pair"><span></span> → <span></span></span>
+          <span class="offer-price"><strong></strong> <span></span></span>
+          <span class="offer-amounts"></span>
+          <small></small>`;
+        const [pair, rate, amounts] = row.children;
+        pair.firstElementChild.textContent = sell;
+        pair.lastElementChild.textContent = buy;
+        rate.firstElementChild.textContent = trim(offer.price);
+        rate.lastElementChild.textContent = buy + '/' + sell;
+        amounts.textContent = trim(offer.amount) + ' → ≈ ' + trim((Number(offer.amount) * price).toFixed(7));
+        row.lastChild.textContent = '#' + offer.id + ' · ' + formatDate(offer.last_modified_time);
         row.title = pairKey(offer);
         tbody.append(row);
       }
